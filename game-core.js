@@ -206,8 +206,7 @@
       passiveEggCost(), totalNps(upgrades, state.factoryPaused), seconds) / seconds;
   }
 
-  function applyNuggetPassiveGain(state, eggProducers, upgrades, seconds) {
-    const eggCost = passiveEggCost();
+  function applyNuggetPassiveGain(state, eggProducers, upgrades, seconds, eggCost = passiveEggCost()) {
     const gain = fuelLimitedGain(state.eggs, eggCost, totalNps(upgrades, state.factoryPaused), seconds);
     if (gain <= 0) return 0;
 
