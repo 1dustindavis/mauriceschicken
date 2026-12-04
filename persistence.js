@@ -48,6 +48,10 @@
     }
     if (data.lifetimeEggs === undefined) state.lifetimeEggs = state.eggs;
     if (data.totalNuggets === undefined) state.totalNuggets = state.nuggets;
+    if (data.factoryPaused !== undefined) {
+      if (typeof data.factoryPaused !== "boolean") throw new Error("Invalid factory pause flag");
+      state.factoryPaused = data.factoryPaused;
+    }
     if (state.eggsPerClick === 0) throw new Error("Invalid click yield");
     restoreItems(data.producers, producers);
     restoreItems(data.nuggetUpgrades, upgrades, true);
@@ -86,6 +90,7 @@
       if (blocked) return false;
       try {
         const payload = Object.fromEntries(fields.map(field => [field, state[field]]));
+        payload.factoryPaused = state.factoryPaused;
         payload.lastSaved = now();
         payload.producers = producers.map(({ id, owned }) => ({ id, owned }));
         payload.nuggetUpgrades = upgrades.map(({ id, owned, paused }) => ({ id, owned, paused }));
