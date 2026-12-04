@@ -1,6 +1,13 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const artifactDir = path.resolve('browser-artifacts');
+async function screenshot(page, name) {
+  await fs.mkdir(artifactDir, {recursive:true});
+  await page.screenshot({path:path.join(artifactDir,name+'.png'),fullPage:true,timeout:10000});
+}
 const key = 'chicken_clicker_save_v1';
 const server = spawn('python3', ['-m','http.server','8765','--bind','127.0.0.1'], {stdio:'ignore'});
 const url = 'http://127.0.0.1:8765';
@@ -9,8 +16,10 @@ const advanced = {eggs:6000000,lifetimeEggs:12000000,eggsPerClick:5,totalClicks:
 async function scenario(name, fn, options = {}) {
   const context = await browser.newContext(options.mobile ? {viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:3} : {viewport:{width:1280,height:900}});
   const page = await context.newPage();
-  const errors = [];
-  page.on('pageerror', e => errors.push(e.message));
+  const errors = [], consoleMessages = [];
+  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,'');
+  page.on('pageerror', e => { errors.push(e.message); consoleMessages.push('pageerror: '+e.stack); });
+  page.on('console', msg => consoleMessages.push(msg.type()+': '+msg.text()));
   await page.addInitScript(({key, raw, fail}) => {
     if (sessionStorage.getItem('seeded') !== 'yes') {
       if (raw !== null) localStorage.setItem(key, raw);
@@ -25,13 +34,31 @@ async function scenario(name, fn, options = {}) {
       };
     }
   }, {key,raw:options.raw ?? (options.save ? JSON.stringify(options.save) : null),fail:options.fail});
+  let failed = false;
+  await context.tracing.start({screenshots:true,snapshots:true,sources:true});
   try {
     await page.goto(url);
     await fn(page);
     assert.deepEqual(errors,[]);
     console.log('PASS '+name);
-  } catch(e) { failures++; console.error('FAIL '+name+': '+e.stack); }
-  finally { await context.close(); }
+  } catch(e) {
+    failed = true;
+    failures++;
+    console.error('FAIL '+name+': '+e.stack);
+    try { await screenshot(page, 'failure-'+slug); }
+    catch (diagnosticError) { console.error('Screenshot failed:', diagnosticError); }
+    try {
+      await fs.writeFile(path.join(artifactDir,'failure-'+slug+'.log'),
+        [e.stack, ...consoleMessages].join('\n')+'\n');
+    } catch (diagnosticError) { console.error('Log capture failed:', diagnosticError); }
+  } finally {
+    try {
+      await context.tracing.stop(failed ? {path:path.join(artifactDir,'trace-'+slug+'.zip')} : {});
+    } catch (diagnosticError) {
+      console.error('Trace capture failed:', diagnosticError);
+      if (!failed) failures++;
+    } finally { await context.close(); }
+  }
 }
 const value = (p, expression) => p.evaluate(expression);
 const saved = p => p.evaluate(k => JSON.parse(localStorage.getItem(k)),key);
@@ -44,9 +71,11 @@ async function reset(p,accept) {
 (async()=>{
   try {
     for(let i=0;i<50;i++){try{if((await fetch(url)).ok)break;}catch{} await new Promise(r=>setTimeout(r,100));}
+    await fs.mkdir(artifactDir, {recursive:true});
     browser=await chromium.launch({headless:true});
     await scenario('fresh game, rapid pointer clicks, keyboard and producer purchase',async p=>{
       assert.equal(await value(p,'state.eggs'),0);
+      await screenshot(p,'desktop-fresh-game');
       const button=p.locator('#chicken');
       await button.click({clickCount:20,delay:5});
       assert.equal(await value(p,'state.totalClicks'),20);
@@ -64,6 +93,7 @@ async function reset(p,accept) {
       await p.locator('[data-control="fryer-buy"]').click();
       assert.equal(await hidden(p,'#egg-spend-stat'),false);
       assert.equal(await p.locator('#nps').textContent(),'0.3');
+      await screenshot(p,'desktop-nugget-factory');
       const pause=p.locator('[data-control="fryer-pause"]');
       await pause.focus(); await p.keyboard.press('Enter');
       assert.equal(await hidden(p,'#egg-spend-stat'),true);
@@ -79,11 +109,13 @@ async function reset(p,accept) {
     await scenario('fuel starvation and recovery',async p=>{
       await p.evaluate(()=>{state.eggs=0; nuggetUpgrades[4].owned=100;render();});
       assert.equal(await hidden(p,'#fuel-warning'),false);
+      await screenshot(p,'fuel-starvation-warning');
       await p.evaluate(()=>{state.eggs=100000000;render();});
       assert.equal(await hidden(p,'#fuel-warning'),true);
     },{save:advanced});
     await scenario('corrupt save survives purchase, autosave, unload and canceled reset',async p=>{
       assert.equal(await hidden(p,'#save-warning'),false);
+      await screenshot(p,'corrupt-save-warning');
       await p.locator('#chicken').click({clickCount:20});
       await p.locator('[data-control="nest-buy"]').click();
       await p.waitForTimeout(5200);
@@ -128,7 +160,7 @@ async function reset(p,accept) {
       await p.locator('[data-control="fryer-pause"]').tap();
       assert.equal(await value(p,'nuggetUpgrades[0].paused'),true);
       assert.ok(await value(p,'document.documentElement.scrollWidth <= innerWidth + 1'));
-      await p.screenshot({path:'mobile-smoke.png',fullPage:true});
+      await screenshot(p,'mobile-nugget-factory');
     },{save:advanced,mobile:true});
     await scenario('elapsed time simulation independent of rendering throttle',async p=>{
       const result=await p.evaluate(()=>{
