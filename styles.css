@@ -720,7 +720,7 @@ html {
 
 .nugget-item {
   display: grid;
-  grid-template-columns: 1fr 170px;
+  grid-template-columns: minmax(0, 1fr) 202px;
   gap: 8px;
   align-items: center;
   background: rgba(15, 21, 28, 0.7);
@@ -740,7 +740,7 @@ html {
 }
 
 .nugget-buy {
-  width: 112px;
+  width: 152px;
   border: none;
   border-radius: 10px;
   background: #f1a51b;
@@ -758,7 +758,7 @@ html {
 
 .nugget-controls {
   display: grid;
-  grid-template-columns: 34px 112px;
+  grid-template-columns: 34px 152px;
   align-items: center;
   justify-content: end;
   gap: 16px;
