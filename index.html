@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+      content="width=device-width, initial-scale=1.0"
     />
     <title>Chicken Clicker</title>
     <link rel="stylesheet" href="styles.css" />
@@ -19,6 +19,7 @@
         <p>Collect eggs. Build your flock. Hatch an empire.</p>
       </header>
 
+      <p id="save-warning" role="status" hidden>Unable to access your saved game. Progress may not persist.</p>
       <section class="status" aria-live="polite">
         <div class="stat">
           <span class="label">Eggs</span>
@@ -76,6 +77,7 @@
           </div>
         </section>
 
+        <p id="fuel-warning" role="status" hidden>Not enough eggs to run the factory at full capacity.</p>
         <section class="nugget-play">
           <div class="forge-scene">
             <div class="forge-smoke"></div>

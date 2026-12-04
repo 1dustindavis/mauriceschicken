@@ -13,6 +13,7 @@ const {
   applyPassiveGain,
   nuggetUpgradeCost,
   totalNps,
+  actualNps,
   flameEggCost,
   clickFlame: applyFlameClick,
   buyNuggetUpgrade,
@@ -170,6 +171,7 @@ function buildIconPile(count, icon, options = {}) {
 }
 
 function renderStore() {
+  const focused = storeListEl.contains(document.activeElement) ? document.activeElement.dataset.control : null;
   storeListEl.innerHTML = "";
 
   for (const item of producers) {
@@ -204,6 +206,7 @@ function renderStore() {
 
     const buy = document.createElement("button");
     buy.className = "buy";
+    buy.dataset.control = `${item.id}-buy`;
     buy.disabled = !canBuy;
 
     if (unlocked) {
@@ -225,6 +228,10 @@ function renderStore() {
     li.appendChild(left);
     li.appendChild(buy);
     storeListEl.appendChild(li);
+  }
+  if (focused) {
+    const target = Array.from(storeListEl.querySelectorAll("button")).find(button => button.dataset.control === focused && !button.disabled);
+    if (target) target.focus({ preventScroll: true });
   }
 }
 
@@ -263,15 +270,14 @@ function renderStats() {
   epsEl.textContent = epsText;
   maybeSetRawTooltip(epsEl, epsText, epsValue, 2);
 
-  const nuggetPerSecond = totalNps(nuggetUpgrades);
-  const showEggSpend = Number(nuggetPerSecond.toFixed(6)) > 1;
+  const nuggetPerSecond = actualNps(state, producers, nuggetUpgrades);
+  const showEggSpend = totalNps(nuggetUpgrades) > 0 && isNuggetSectionUnlocked(producers);
   eggSpendStatEl.hidden = !showEggSpend;
   eggStatusEl.classList.toggle("has-spend", showEggSpend);
 
   if (showEggSpend) {
     const cost = flameEggCost(state);
-    const affordableNps = Math.min(nuggetPerSecond, state.eggs / cost);
-    const spendPerSecond = Math.max(0, affordableNps * cost);
+    const spendPerSecond = nuggetPerSecond * cost;
     const spendText = formatNumber(spendPerSecond, { preserveFractionBelowTen: true });
     eggSpendEl.textContent = spendText;
     maybeSetRawTooltip(eggSpendEl, spendText, spendPerSecond, 2);
@@ -285,7 +291,9 @@ function renderNuggetStats() {
   nuggetsEl.textContent = nuggetText;
   maybeSetRawTooltip(nuggetsEl, nuggetText, state.nuggets, 1);
 
-  const npsValue = totalNps(nuggetUpgrades);
+  const capacity = totalNps(nuggetUpgrades);
+  const npsValue = actualNps(state, producers, nuggetUpgrades);
+  document.getElementById("fuel-warning").hidden = npsValue >= capacity - 1e-9;
   const npsText = formatNumber(npsValue, { preserveFractionBelowTen: true });
   npsEl.textContent = npsText;
   maybeSetRawTooltip(npsEl, npsText, npsValue, 2);
@@ -301,6 +309,7 @@ function renderNuggetStats() {
 }
 
 function renderNuggetStore() {
+  const focused = nuggetStoreListEl.contains(document.activeElement) ? document.activeElement.dataset.control : null;
   nuggetStoreListEl.innerHTML = "";
 
   for (const item of nuggetUpgrades) {
@@ -324,6 +333,7 @@ function renderNuggetStore() {
 
     const buy = document.createElement("button");
     buy.className = "nugget-buy";
+    buy.dataset.control = `${item.id}-buy`;
     buy.disabled = !canBuy;
 
     const buyText = formatNumber(cost);
@@ -346,6 +356,7 @@ function renderNuggetStore() {
       const pause = document.createElement("button");
       pause.type = "button";
       pause.className = "nugget-pause";
+      pause.dataset.control = `${item.id}-pause`;
       pause.setAttribute("aria-label", item.paused ? `Resume ${item.name}` : `Pause ${item.name}`);
       pause.title = item.paused ? "Resume production" : "Pause production";
       pause.textContent = item.paused ? "▶" : "⏸";
@@ -369,6 +380,10 @@ function renderNuggetStore() {
     li.appendChild(left);
     li.appendChild(controls);
     nuggetStoreListEl.appendChild(li);
+  }
+  if (focused) {
+    const target = Array.from(nuggetStoreListEl.querySelectorAll("button")).find(button => button.dataset.control === focused && !button.disabled);
+    if (target) target.focus({ preventScroll: true });
   }
 }
 
@@ -708,6 +723,7 @@ function clickFlame(event) {
   queueNuggetBarPositionUpdate();
 }
 
+let lastStatsRender = 0;
 function tick() {
   const now = Date.now();
   const dt = (now - state.lastTick) / 1000;
@@ -718,7 +734,8 @@ function tick() {
     ? applyNuggetPassiveGain(state, producers, nuggetUpgrades, dt)
     : 0;
 
-  if (eggGain > 0 || nuggetGain > 0) {
+  if ((eggGain > 0 || nuggetGain > 0) && now - lastStatsRender >= 100) {
+    lastStatsRender = now;
     const revealedSecrets = countRevealedSecrets(producers, state);
     const storeSignature = getStoreSignature();
     const nuggetUnlocked = isNuggetSectionUnlocked(producers);
@@ -768,14 +785,18 @@ function save() {
     })),
   };
 
-  localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+    document.getElementById("save-warning").hidden = true;
+  } catch {
+    document.getElementById("save-warning").hidden = false;
+  }
 }
 
 function load() {
-  const raw = localStorage.getItem(SAVE_KEY);
-  if (!raw) return;
-
   try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return;
     const parsed = JSON.parse(raw);
     state.eggs = Number(parsed.eggs) || 0;
     state.lifetimeEggs = Number(parsed.lifetimeEggs) || state.eggs;
@@ -810,15 +831,21 @@ function load() {
       applyNuggetPassiveGain(state, producers, nuggetUpgrades, cappedElapsed);
     }
   } catch {
-    localStorage.removeItem(SAVE_KEY);
+    document.getElementById("save-warning").hidden = false;
   }
 }
 
 function resetSave() {
+  if (!window.confirm("Reset all eggs, nuggets and upgrades? This cannot be undone.")) return;
+  try {
+    localStorage.removeItem(SAVE_KEY);
+  } catch {
+    document.getElementById("save-warning").hidden = false;
+    return;
+  }
   isResetting = true;
   if (autosaveTimerId) clearInterval(autosaveTimerId);
   window.removeEventListener("beforeunload", handleBeforeUnload);
-  localStorage.removeItem(SAVE_KEY);
 
   const freshState = createInitialState();
   for (const key of Object.keys(freshState)) {

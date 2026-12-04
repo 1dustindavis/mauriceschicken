@@ -161,3 +161,52 @@ test("flame cost increases when buying nugget upgrades", () => {
   assert.equal(bought, true);
   assert.equal(after > before, true);
 });
+
+test("secret producer cannot be purchased before lifetime threshold", () => {
+  const state = createInitialState();
+  const producers = createDefaultProducers();
+  state.eggs = 5000000;
+  state.lifetimeEggs = 2499999;
+  assert.equal(buyProducer(state, producers, "maurice"), false);
+  state.lifetimeEggs++;
+  assert.equal(buyProducer(state, producers, "maurice"), true);
+  assert.equal(state.eggs, 0);
+});
+
+test("all click milestones apply to the next click", () => {
+  const state = createInitialState();
+  for (const [threshold, previous, next] of [[50,1,2],[250,2,5],[1000,5,10]]) {
+    while (state.totalClicks < threshold - 1) applyClick(state);
+    assert.equal(state.eggsPerClick, previous);
+    applyClick(state);
+    assert.equal(state.eggsPerClick, next);
+  }
+});
+
+test("factory throughput includes incoming eggs and respects capacity and pauses", () => {
+  const { actualNps } = require("../game-core.js");
+  const state = createInitialState();
+  const producers = createDefaultProducers();
+  const upgrades = createDefaultNuggetUpgrades();
+  const maurice = producers.find(item => item.id === "maurice");
+  const reactor = upgrades.find(item => item.id === "reactor");
+  reactor.owned = 10;
+  assert.equal(actualNps(state, producers, upgrades), 0);
+  maurice.owned = 1;
+  assert.equal(actualNps(state, producers, upgrades), 400);
+  state.eggs = 100000;
+  assert.equal(actualNps(state, producers, upgrades), 1700);
+  reactor.paused = true;
+  assert.equal(actualNps(state, producers, upgrades), 0);
+});
+
+test("factory never spends more eggs than available", () => {
+  const state = createInitialState();
+  const producers = createDefaultProducers();
+  const upgrades = createDefaultNuggetUpgrades();
+  upgrades[0].owned = 10;
+  state.eggs = 15;
+  assert.equal(applyNuggetPassiveGain(state, producers, upgrades, 100), 0.5);
+  assert.equal(state.eggs, 0);
+  assert.equal(applyNuggetPassiveGain(state, producers, upgrades, 100), 0);
+});

@@ -188,6 +188,12 @@
     return true;
   }
 
+  // Sustainable throughput, including the eggs available during this interval.
+  function actualNps(state, producers, upgrades, seconds = 1) {
+    if (!isNuggetSectionUnlocked(producers) || seconds <= 0) return 0;
+    return Math.min(totalNps(upgrades), Math.max(0, state.eggs + totalEps(producers) * seconds) / (flameEggCost(state) * seconds));
+  }
+
   function applyNuggetPassiveGain(state, eggProducers, upgrades, seconds) {
     const potentialGain = totalNps(upgrades) * seconds;
     if (potentialGain <= 0) return 0;
@@ -232,6 +238,7 @@
     applyPassiveGain,
     nuggetUpgradeCost,
     totalNps,
+    actualNps,
     flameEggCost,
     flameNuggetYield,
     clickFlame,
