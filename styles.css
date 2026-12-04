@@ -481,6 +481,22 @@ html {
   color: #ffe39b;
 }
 
+#fuel-warning {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #b98535;
+  border-left: 4px solid #f5b94c;
+  border-radius: 8px;
+  background: #48351e;
+  color: #ffe1a3;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+#fuel-warning[hidden] {
+  display: none;
+}
+
 .nugget-play {
   position: relative;
   z-index: 2;
