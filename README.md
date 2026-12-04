@@ -10,6 +10,8 @@ Run `npm test` with Node.js 24. GitHub Actions runs the tests and checks browser
 
 The game stores progress locally in the browser. Background-tab accrual and the eight-hour offline load cap are intentionally unchanged.
 
+Lifetime statistics show cumulative eggs, clicks and purchases since the current save began. Nugget statistics appear after unlocking Maurice. Pause factory suspends all automatic nugget production, including offline production, without changing individual machine pause preferences, egg production or manual cooking.
+
 ## Economy simulation
 
 Run `node scripts/economy-sim.js` for a readable baseline report, or append

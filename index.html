@@ -91,10 +91,25 @@
         </section>
 
         <section class="nugget-store">
-          <h3>Nugget Upgrades</h3>
+          <div class="factory-controls">
+            <h3>Nugget Upgrades</h3>
+            <button id="factory-toggle" type="button" class="factory-toggle" aria-describedby="factory-state">Pause factory</button>
+          </div>
+          <p id="factory-state" class="factory-state" role="status">Automatic production enabled.</p>
           <ul id="nugget-store-list"></ul>
         </section>
       </section>
+      <details id="lifetime-stats" class="lifetime-stats">
+        <summary>Lifetime statistics</summary>
+        <dl class="lifetime-grid">
+          <div><dt>Eggs collected</dt><dd id="lifetime-eggs">0</dd></div>
+          <div><dt>Chicken clicks</dt><dd id="lifetime-chicken-clicks">0</dd></div>
+          <div><dt>Egg producers purchased</dt><dd id="lifetime-producers">0</dd></div>
+          <div class="nugget-lifetime" hidden><dt>Nuggets produced</dt><dd id="lifetime-nuggets">0</dd></div>
+          <div class="nugget-lifetime" hidden><dt>Flame clicks</dt><dd id="lifetime-flame-clicks">0</dd></div>
+          <div class="nugget-lifetime" hidden><dt>Nugget upgrades purchased</dt><dd id="lifetime-upgrades">0</dd></div>
+        </dl>
+      </details>
     </main>
 
     <script src="game-core.js"></script>
