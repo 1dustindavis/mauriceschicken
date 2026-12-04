@@ -75,6 +75,12 @@ async function reset(p,accept) {
     browser=await chromium.launch({headless:true});
     await scenario('fresh game, rapid pointer clicks, keyboard and producer purchase',async p=>{
       assert.equal(await value(p,'state.eggs'),0);
+      assert.equal(await p.locator('[data-control="nest-buy"]').textContent(),'Buy for 15 🥚');
+      assert.equal(await p.locator('[data-control="nest-buy"]').getAttribute('aria-label'),'Buy Nest for 15 eggs');
+      assert.equal(await p.locator('[data-control="hen-buy"]').textContent(),'Buy for 100 🥚');
+      assert.equal(await p.locator('[data-control="hen-buy"]').isDisabled(),true);
+      assert.equal(await p.locator('[data-control="maurice-buy"]').textContent(),'Locked');
+      assert.equal(await p.locator('[data-control="maurice-buy"]').getAttribute('aria-label'),null);
       await screenshot(p,'desktop-fresh-game');
       const button=p.locator('#chicken');
       await button.click({clickCount:20,delay:5});
@@ -83,16 +89,21 @@ async function reset(p,accept) {
       assert.equal(await value(p,'state.totalClicks'),22);
       await p.locator('[data-control="nest-buy"]').click();
       assert.equal(await value(p,'producers[0].owned'),1);
+      assert.equal(await p.locator('[data-control="nest-buy"]').textContent(),'Buy for 17 🥚');
       assert.equal((await saved(p)).totalClicks,22);
       await p.reload();
       assert.equal(await value(p,'producers[0].owned'),1);
     });
     await scenario('advanced save, purchase, immediate consumption, pause/resume and focus',async p=>{
       assert.equal(await value(p,'state.totalClicks'),300);
+      assert.equal(await p.locator('[data-control="maurice-buy"]').getAttribute('aria-label'),'Buy Maurice for 10,000,000 eggs');
+      assert.equal(await p.locator('[data-control="fryer-buy"]').textContent(),'Buy for 75 🍗');
+      assert.equal(await p.locator('[data-control="fryer-buy"]').getAttribute('aria-label'),'Buy Auto Fryer for 75 nuggets');
       assert.equal(await hidden(p,'#egg-spend-stat'),true);
       await p.locator('[data-control="fryer-buy"]').click();
       assert.equal(await hidden(p,'#egg-spend-stat'),false);
       assert.equal(await p.locator('#nps').textContent(),'0.3');
+      assert.equal(await p.locator('[data-control="fryer-buy"]').textContent(),'Buy for 90 🍗');
       await screenshot(p,'desktop-nugget-factory');
       const pause=p.locator('[data-control="fryer-pause"]');
       await pause.focus(); await p.keyboard.press('Enter');
