@@ -90,6 +90,7 @@
       totalNuggets: 0,
       totalFlameClicks: 0,
       totalNuggetUpgradesPurchased: 0,
+      factoryPaused: false,
       revealedSecrets: 0,
       lastTick: Date.now(),
     };
@@ -143,7 +144,8 @@
     return Math.floor(item.baseCost * Math.pow(1.2, item.owned));
   }
 
-  function totalNps(upgrades) {
+  function totalNps(upgrades, factoryPaused = false) {
+    if (factoryPaused) return 0;
     return upgrades.reduce((sum, item) => {
       if (item.paused) return sum;
       return sum + item.nps * item.owned;
@@ -196,18 +198,29 @@
   function actualNps(state, producers, upgrades, seconds = 1) {
     if (!isNuggetSectionUnlocked(producers) || seconds <= 0) return 0;
     return fuelLimitedGain(state.eggs + totalEps(producers) * seconds,
-      flameEggCost(state), totalNps(upgrades), seconds) / seconds;
+      flameEggCost(state), totalNps(upgrades, state.factoryPaused), seconds) / seconds;
   }
 
   function applyNuggetPassiveGain(state, eggProducers, upgrades, seconds) {
     const eggCost = flameEggCost(state);
-    const gain = fuelLimitedGain(state.eggs, eggCost, totalNps(upgrades), seconds);
+    const gain = fuelLimitedGain(state.eggs, eggCost, totalNps(upgrades, state.factoryPaused), seconds);
     if (gain <= 0) return 0;
 
     state.eggs = Math.max(0, state.eggs - gain * eggCost);
     state.nuggets += gain;
     state.totalNuggets += gain;
     return gain;
+  }
+
+  function lifetimeStatistics(state, producers) {
+    return {
+      eggs: state.lifetimeEggs,
+      chickenClicks: state.totalClicks,
+      eggProducers: producers.reduce((sum, item) => sum + item.owned, 0),
+      nuggets: state.totalNuggets,
+      flameClicks: state.totalFlameClicks,
+      nuggetUpgrades: state.totalNuggetUpgradesPurchased,
+    };
   }
 
   function buyProducer(state, producers, id) {
@@ -239,6 +252,7 @@
     applyPassiveGain,
     nuggetUpgradeCost,
     totalNps,
+    lifetimeStatistics,
     actualNps,
     flameEggCost,
     flameNuggetYield,

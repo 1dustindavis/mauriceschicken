@@ -11,6 +11,7 @@ const {
   applyPassiveGain,
   nuggetUpgradeCost,
   totalNps,
+  lifetimeStatistics,
   actualNps,
   flameEggCost,
   clickFlame: applyFlameClick,
@@ -57,6 +58,46 @@ const forgeVisualsEl = document.getElementById("forge-visuals");
 const nuggetParticlesEl = document.getElementById("nugget-particles");
 const nuggetStoreListEl = document.getElementById("nugget-store-list");
 const eggStatusEl = document.querySelector(".status");
+const lifetimePanel = document.getElementById("lifetime-stats");
+const lifetimeFields = {
+  eggs: document.getElementById("lifetime-eggs"),
+  chickenClicks: document.getElementById("lifetime-chicken-clicks"),
+  eggProducers: document.getElementById("lifetime-producers"),
+  nuggets: document.getElementById("lifetime-nuggets"),
+  flameClicks: document.getElementById("lifetime-flame-clicks"),
+  nuggetUpgrades: document.getElementById("lifetime-upgrades"),
+};
+const factoryToggle = document.getElementById("factory-toggle");
+const factoryState = document.getElementById("factory-state");
+
+function renderLifetimeStats() {
+  if (!lifetimePanel.open) return;
+  for (const [key, value] of Object.entries(lifetimeStatistics(state, producers))) {
+    const text = formatNumber(value);
+    if (lifetimeFields[key].textContent !== text) lifetimeFields[key].textContent = text;
+    maybeSetRawTooltip(lifetimeFields[key], text, value);
+  }
+  for (const item of lifetimePanel.querySelectorAll(".nugget-lifetime")) {
+    item.hidden = !isNuggetSectionUnlocked(producers);
+  }
+}
+
+function renderFactoryControls() {
+  factoryToggle.textContent = state.factoryPaused ? "Resume factory" : "Pause factory";
+  factoryState.textContent = state.factoryPaused
+    ? "Factory paused. Manual cooking and egg production remain available."
+    : "Automatic production enabled. Individual machines can be paused.";
+  factoryToggle.classList.toggle("factory-paused", state.factoryPaused);
+}
+
+function toggleFactory() {
+  if (!isNuggetSectionUnlocked(producers)) return;
+  // Settle elapsed production with the previous setting before switching.
+  advanceProduction(Date.now());
+  state.factoryPaused = !state.factoryPaused;
+  render();
+  save();
+}
 let nuggetBarRafPending = false;
 
 function formatNumber(value, options = {}) {
@@ -268,6 +309,7 @@ function getNuggetStoreSignature() {
 }
 
 function renderStats() {
+  renderLifetimeStats();
   const eggsText = formatNumber(state.eggs);
   eggsEl.textContent = eggsText;
   maybeSetRawTooltip(eggsEl, eggsText, state.eggs, 1);
@@ -278,7 +320,7 @@ function renderStats() {
   maybeSetRawTooltip(epsEl, epsText, epsValue, 2);
 
   const nuggetPerSecond = actualNps(state, producers, nuggetUpgrades);
-  const showEggSpend = totalNps(nuggetUpgrades) > 0 && isNuggetSectionUnlocked(producers);
+  const showEggSpend = totalNps(nuggetUpgrades, state.factoryPaused) > 0 && isNuggetSectionUnlocked(producers);
   eggSpendStatEl.hidden = !showEggSpend;
   eggStatusEl.classList.toggle("has-spend", showEggSpend);
 
@@ -298,7 +340,7 @@ function renderNuggetStats() {
   nuggetsEl.textContent = nuggetText;
   maybeSetRawTooltip(nuggetsEl, nuggetText, state.nuggets, 1);
 
-  const capacity = totalNps(nuggetUpgrades);
+  const capacity = totalNps(nuggetUpgrades, state.factoryPaused);
   const npsValue = actualNps(state, producers, nuggetUpgrades);
   document.getElementById("fuel-warning").hidden = npsValue >= capacity - 1e-9;
   const npsText = formatNumber(npsValue, { preserveFractionBelowTen: true });
@@ -366,7 +408,8 @@ function renderNuggetStore() {
       pause.className = "nugget-pause";
       pause.dataset.control = `${item.id}-pause`;
       pause.setAttribute("aria-label", item.paused ? `Resume ${item.name}` : `Pause ${item.name}`);
-      pause.title = item.paused ? "Resume production" : "Pause production";
+      pause.disabled = state.factoryPaused;
+      pause.title = state.factoryPaused ? "Resume factory to change individual settings" : item.paused ? "Resume production" : "Pause production";
       pause.textContent = item.paused ? "▶" : "⏸";
       pause.addEventListener("click", () => {
         item.paused = !item.paused;
@@ -488,12 +531,13 @@ function renderForgeVisuals() {
     if (!upgrade) continue;
 
     const moduleClass = upgrade.owned > 0 ? "forge-module active" : "forge-module idle";
-    const pausedClass = upgrade.paused ? "paused" : "";
+    const paused = upgrade.owned > 0 && (upgrade.paused || state.factoryPaused);
+    const pausedClass = paused ? "paused" : "";
     cards += `
       <article class="${moduleClass} ${pausedClass}">
         <header class="forge-module-head">
           <span class="forge-label">${entry.label}</span>
-          <span class="forge-count">${upgrade.owned}${upgrade.paused ? " · Paused" : ""}</span>
+          <span class="forge-count">${upgrade.owned}${paused ? " · Paused" : ""}</span>
         </header>
         <div class="forge-lane">
           ${buildIconPile(Math.max(upgrade.owned, 1), entry.icon, {
@@ -557,6 +601,7 @@ function renderNuggetSection() {
     return;
   }
 
+  renderFactoryControls();
   renderNuggetStats();
   renderNuggetStore();
   renderForgeVisuals();
@@ -733,8 +778,7 @@ function clickFlame(event) {
 }
 
 let lastStatsRender = 0;
-function tick() {
-  const now = Date.now();
+function advanceProduction(now) {
   const dt = (now - state.lastTick) / 1000;
   state.lastTick = now;
 
@@ -742,6 +786,12 @@ function tick() {
   const nuggetGain = isNuggetSectionUnlocked(producers)
     ? applyNuggetPassiveGain(state, producers, nuggetUpgrades, dt)
     : 0;
+  return { eggGain, nuggetGain };
+}
+
+function tick() {
+  const now = Date.now();
+  const { eggGain, nuggetGain } = advanceProduction(now);
 
   if ((eggGain > 0 || nuggetGain > 0) && now - lastStatsRender >= 100) {
     lastStatsRender = now;
@@ -814,6 +864,8 @@ flameBtn.addEventListener("pointerdown", handlePrimaryButtonPointerDown(clickFla
 chickenBtn.addEventListener("keydown", handlePrimaryButtonKeyDown(clickChicken));
 flameBtn.addEventListener("keydown", handlePrimaryButtonKeyDown(clickFlame));
 resetBtn.addEventListener("click", resetSave);
+factoryToggle.addEventListener("click", toggleFactory);
+lifetimePanel.addEventListener("toggle", renderLifetimeStats);
 setInterval(save, 5000);
 window.addEventListener("beforeunload", handleBeforeUnload);
 window.addEventListener("scroll", queueNuggetBarPositionUpdate, { passive: true });

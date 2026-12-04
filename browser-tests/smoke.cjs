@@ -162,6 +162,35 @@ async function reset(p,accept) {
       assert.ok(await value(p,'document.documentElement.scrollWidth <= innerWidth + 1'));
       await screenshot(p,'mobile-nugget-factory');
     },{save:advanced,mobile:true});
+    await scenario('lifetime statistics and factory-wide pause survive reload',async p=>{
+      await p.locator('#lifetime-stats summary').click();
+      await p.waitForFunction(()=>document.getElementById('lifetime-chicken-clicks').textContent==='300');
+      await p.locator('#chicken').click();
+      assert.equal(await p.locator('#lifetime-chicken-clicks').textContent(),'301');
+      await p.locator('[data-control="fryer-buy"]').click();
+      assert.equal(await p.locator('#lifetime-upgrades').textContent(),'1');
+      await p.locator('#factory-toggle').click();
+      assert.equal(await p.locator('#factory-toggle').textContent(),'Resume factory');
+      assert.equal(await hidden(p,'#egg-spend-stat'),true);
+      assert.equal(await hidden(p,'#fuel-warning'),true);
+      assert.equal(await value(p,'state.factoryPaused'),true);
+      assert.equal(await p.locator('[data-control="fryer-pause"]').isDisabled(),true);
+      const before=await value(p,'state.nuggets');
+      await p.waitForTimeout(300);
+      assert.equal(await value(p,'state.nuggets'),before);
+      await screenshot(p,'factory-paused');
+      await p.reload();
+      assert.equal(await p.locator('#factory-toggle').textContent(),'Resume factory');
+      await p.locator('#factory-toggle').click();
+      assert.equal(await hidden(p,'#egg-spend-stat'),false);
+      assert.equal(await p.locator('[data-control="fryer-pause"]').isDisabled(),false);
+      assert.equal((await saved(p)).factoryPaused,false);
+      if (!(await p.locator('#lifetime-stats').evaluate(el=>el.open))) await p.locator('#lifetime-stats summary').click();
+      await p.waitForFunction(()=>document.getElementById('lifetime-chicken-clicks').textContent==='301');
+      await reset(p,true);
+      assert.equal(await p.locator('#lifetime-chicken-clicks').textContent(),'0');
+      assert.equal(await p.locator('.nugget-lifetime').first().evaluate(el=>el.hidden),true);
+    },{save:advanced});
     await scenario('elapsed time simulation independent of rendering throttle',async p=>{
       const result=await p.evaluate(()=>{
         const before=state.eggs;
