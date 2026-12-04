@@ -259,7 +259,8 @@ function renderStore() {
 
     if (unlocked) {
       const buyText = formatNumber(cost);
-      buy.textContent = `Buy ${buyText}`;
+      buy.textContent = `Buy for ${buyText} 🥚`;
+      buy.setAttribute("aria-label", `Buy ${item.name} for ${cost.toLocaleString("en-US")} eggs`);
       maybeSetRawTooltip(buy, buyText, cost, 0);
     } else {
       buy.textContent = "Locked";
@@ -386,7 +387,8 @@ function renderNuggetStore() {
     buy.disabled = !canBuy;
 
     const buyText = formatNumber(cost);
-    buy.textContent = `Buy ${buyText}`;
+    buy.textContent = `Buy for ${buyText} 🍗`;
+    buy.setAttribute("aria-label", `Buy ${item.name} for ${cost.toLocaleString("en-US")} nuggets`);
     maybeSetRawTooltip(buy, buyText, cost, 0);
 
     buy.addEventListener("click", () => {
