@@ -1,5 +1,3 @@
-const SAVE_KEY = "chicken_clicker_save_v1";
-
 const {
   createDefaultProducers,
   createDefaultNuggetUpgrades,
@@ -24,8 +22,17 @@ const {
 const producers = createDefaultProducers();
 const nuggetUpgrades = createDefaultNuggetUpgrades();
 const state = createInitialState();
-let autosaveTimerId;
-let isResetting = false;
+const persistence = window.ChickenPersistence.createPersistence({
+  getStorage: () => window.localStorage,
+  state, producers, upgrades: nuggetUpgrades,
+  warn(show, blocked) {
+    const warning = document.getElementById("save-warning");
+    warning.hidden = !show;
+    warning.textContent = blocked
+      ? "Unable to load your saved game. Saving is disabled to protect your progress. Reload to retry, or reset to start over."
+      : "Unable to save your game. Progress may not persist.";
+  },
+});
 
 const eggsEl = document.getElementById("eggs");
 const epsEl = document.getElementById("eps");
@@ -342,6 +349,7 @@ function renderNuggetStore() {
 
     buy.addEventListener("click", () => {
       if (buyNuggetUpgrade(state, nuggetUpgrades, item.id)) {
+        renderStats();
         renderNuggetStats();
         renderNuggetStore();
         renderForgeVisuals();
@@ -362,6 +370,7 @@ function renderNuggetStore() {
       pause.textContent = item.paused ? "▶" : "⏸";
       pause.addEventListener("click", () => {
         item.paused = !item.paused;
+        renderStats();
         renderNuggetStats();
         renderNuggetStore();
         renderForgeVisuals();
@@ -765,110 +774,19 @@ function tick() {
 }
 
 function save() {
-  if (isResetting) return;
-
-  const payload = {
-    eggs: state.eggs,
-    lifetimeEggs: state.lifetimeEggs,
-    eggsPerClick: state.eggsPerClick,
-    totalClicks: state.totalClicks,
-    nuggets: state.nuggets,
-    totalNuggets: state.totalNuggets,
-    totalFlameClicks: state.totalFlameClicks,
-    totalNuggetUpgradesPurchased: state.totalNuggetUpgradesPurchased,
-    lastSaved: Date.now(),
-    producers: producers.map((item) => ({ id: item.id, owned: item.owned })),
-    nuggetUpgrades: nuggetUpgrades.map((item) => ({
-      id: item.id,
-      owned: item.owned,
-      paused: item.paused,
-    })),
-  };
-
-  try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
-    document.getElementById("save-warning").hidden = true;
-  } catch {
-    document.getElementById("save-warning").hidden = false;
-  }
+  persistence.save();
 }
 
 function load() {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return;
-    const parsed = JSON.parse(raw);
-    state.eggs = Number(parsed.eggs) || 0;
-    state.lifetimeEggs = Number(parsed.lifetimeEggs) || state.eggs;
-    state.eggsPerClick = Number(parsed.eggsPerClick) || 1;
-    state.totalClicks = Number(parsed.totalClicks) || 0;
-    state.nuggets = Number(parsed.nuggets) || 0;
-    state.totalNuggets = Number(parsed.totalNuggets) || state.nuggets;
-    state.totalFlameClicks = Number(parsed.totalFlameClicks) || 0;
-    state.totalNuggetUpgradesPurchased = Number(parsed.totalNuggetUpgradesPurchased) || 0;
-
-    if (Array.isArray(parsed.producers)) {
-      for (const saved of parsed.producers) {
-        const item = producers.find((entry) => entry.id === saved.id);
-        if (item) item.owned = Math.max(0, Number(saved.owned) || 0);
-      }
-    }
-
-    if (Array.isArray(parsed.nuggetUpgrades)) {
-      for (const saved of parsed.nuggetUpgrades) {
-        const item = nuggetUpgrades.find((entry) => entry.id === saved.id);
-        if (item) {
-          item.owned = Math.max(0, Number(saved.owned) || 0);
-          item.paused = Boolean(saved.paused);
-        }
-      }
-    }
-
-    if (parsed.lastSaved) {
-      const elapsed = Math.max(0, Date.now() - Number(parsed.lastSaved)) / 1000;
-      const cappedElapsed = Math.min(elapsed, 60 * 60 * 8);
-      applyPassiveGain(state, producers, cappedElapsed);
-      applyNuggetPassiveGain(state, producers, nuggetUpgrades, cappedElapsed);
-    }
-  } catch {
-    document.getElementById("save-warning").hidden = false;
-  }
+  persistence.load();
 }
 
 function resetSave() {
-  if (!window.confirm("Reset all eggs, nuggets and upgrades? This cannot be undone.")) return;
-  try {
-    localStorage.removeItem(SAVE_KEY);
-  } catch {
-    document.getElementById("save-warning").hidden = false;
-    return;
-  }
-  isResetting = true;
-  if (autosaveTimerId) clearInterval(autosaveTimerId);
-  window.removeEventListener("beforeunload", handleBeforeUnload);
-
-  const freshState = createInitialState();
-  for (const key of Object.keys(freshState)) {
-    state[key] = freshState[key];
-  }
-  for (const item of producers) {
-    item.owned = 0;
-  }
-  for (const item of nuggetUpgrades) {
-    item.owned = 0;
-    item.paused = false;
-  }
-
+  if (!persistence.reset(() => window.confirm("Reset all eggs, nuggets and upgrades? This cannot be undone."))) return;
   eggParticlesEl.innerHTML = "";
   nuggetParticlesEl.innerHTML = "";
-
-  isResetting = false;
   render();
-  save();
   queueNuggetBarPositionUpdate();
-
-  autosaveTimerId = setInterval(save, 5000);
-  window.addEventListener("beforeunload", handleBeforeUnload);
 }
 
 function handleBeforeUnload() {
@@ -896,7 +814,7 @@ flameBtn.addEventListener("pointerdown", handlePrimaryButtonPointerDown(clickFla
 chickenBtn.addEventListener("keydown", handlePrimaryButtonKeyDown(clickChicken));
 flameBtn.addEventListener("keydown", handlePrimaryButtonKeyDown(clickFlame));
 resetBtn.addEventListener("click", resetSave);
-autosaveTimerId = setInterval(save, 5000);
+setInterval(save, 5000);
 window.addEventListener("beforeunload", handleBeforeUnload);
 window.addEventListener("scroll", queueNuggetBarPositionUpdate, { passive: true });
 window.addEventListener("resize", queueNuggetBarPositionUpdate);

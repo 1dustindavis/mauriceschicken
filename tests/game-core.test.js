@@ -176,9 +176,14 @@ test("secret producer cannot be purchased before lifetime threshold", () => {
 test("all click milestones apply to the next click", () => {
   const state = createInitialState();
   for (const [threshold, previous, next] of [[50,1,2],[250,2,5],[1000,5,10]]) {
-    while (state.totalClicks < threshold - 1) applyClick(state);
-    assert.equal(state.eggsPerClick, previous);
-    applyClick(state);
+    while (state.totalClicks < threshold - 2) applyClick(state);
+    for (const reward of [previous, previous, next]) {
+      const before = state.eggs;
+      const lifetime = state.lifetimeEggs;
+      applyClick(state);
+      assert.equal(state.eggs - before, reward);
+      assert.equal(state.lifetimeEggs - lifetime, reward);
+    }
     assert.equal(state.eggsPerClick, next);
   }
 });
@@ -209,4 +214,29 @@ test("factory never spends more eggs than available", () => {
   assert.equal(applyNuggetPassiveGain(state, producers, upgrades, 100), 0.5);
   assert.equal(state.eggs, 0);
   assert.equal(applyNuggetPassiveGain(state, producers, upgrades, 100), 0);
+});
+
+test("projected throughput matches simulation for fractional, mixed and fuel-limited production", () => {
+  const { actualNps, applyPassiveGain } = require("../game-core.js");
+  for (const seconds of [0.016, 1, 10, 28800]) {
+    for (const reactorCount of [0, 10]) {
+      const state = createInitialState();
+      const producers = createDefaultProducers();
+      const upgrades = createDefaultNuggetUpgrades();
+      producers.find(item => item.id === "maurice").owned = 1;
+      upgrades[0].owned = 1;
+      upgrades[1].owned = 5;
+      upgrades[1].paused = true;
+      upgrades[4].owned = reactorCount;
+      state.eggs = 100;
+      clickFlame(state, producers);
+      state.nuggets = 1000;
+      buyNuggetUpgrade(state, upgrades, "fryer");
+      const projected = actualNps(state, producers, upgrades, seconds);
+      applyPassiveGain(state, producers, seconds);
+      const gain = applyNuggetPassiveGain(state, producers, upgrades, seconds);
+      assert.ok(Math.abs(projected - gain / seconds) < 1e-9);
+      if (!reactorCount) assert.ok(Math.abs(projected - 0.6) < 1e-9);
+    }
+  }
 });

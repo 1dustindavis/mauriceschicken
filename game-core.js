@@ -188,22 +188,23 @@
     return true;
   }
 
-  // Sustainable throughput, including the eggs available during this interval.
+  function fuelLimitedGain(eggs, cost, capacity, seconds) {
+    return Math.max(0, Math.min(capacity * seconds, eggs / cost));
+  }
+
+  // Projected throughput over the specified interval, including stored eggs.
   function actualNps(state, producers, upgrades, seconds = 1) {
     if (!isNuggetSectionUnlocked(producers) || seconds <= 0) return 0;
-    return Math.min(totalNps(upgrades), Math.max(0, state.eggs + totalEps(producers) * seconds) / (flameEggCost(state) * seconds));
+    return fuelLimitedGain(state.eggs + totalEps(producers) * seconds,
+      flameEggCost(state), totalNps(upgrades), seconds) / seconds;
   }
 
   function applyNuggetPassiveGain(state, eggProducers, upgrades, seconds) {
-    const potentialGain = totalNps(upgrades) * seconds;
-    if (potentialGain <= 0) return 0;
-
     const eggCost = flameEggCost(state);
-    const maxAffordableGain = state.eggs / eggCost;
-    const gain = Math.min(potentialGain, maxAffordableGain);
+    const gain = fuelLimitedGain(state.eggs, eggCost, totalNps(upgrades), seconds);
     if (gain <= 0) return 0;
 
-    state.eggs -= gain * eggCost;
+    state.eggs = Math.max(0, state.eggs - gain * eggCost);
     state.nuggets += gain;
     state.totalNuggets += gain;
     return gain;
