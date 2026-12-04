@@ -75,3 +75,40 @@ These results describe specific scripted policies, not player forecasts or
 approved balance targets. The combined experiment warrants further sensitivity
 testing; it is not a recommendation to deploy these exact constants.
 The earlier egg-only and synthetic starvation scenarios remain available.
+
+### Long-term sensitivity study
+
+Run `node scripts/economy-study.js` or append `--json` for the full report.
+The study runs 54 playthroughs: 12 year-long policy/variant combinations
+(with checkpoints at days 1, 3, 7, 14, 30, 90 and 365), 30 combinations
+of Maurice price multipliers (1.15, 1.2, 1.25, 1.3, 1.4, 1.5) and
+fixed passive fuel costs (30, 60, 90, 120, 150) over 90 days, and 12
+clicking sensitivity runs over 30 days (25 or 250 egg clicks per session,
+with the heavy-flame policy attempting another 100 flame clicks per
+session after automation). Sweep and clicking runs use the aggressive policy.
+
+Per-upgrade diagnostics include purchase count, first/last purchase time,
+longest elapsed gap ending in a purchase (including time from start),
+time since last purchase, next cost and projected wait to afford it.
+Projected waits assume unchanged production, no further purchases or
+manual clicks, and sustainable passive rates; null means locked or no
+positive sustainable income in that currency. These are not predictions
+of actual purchase times or policy eligibility.
+
+Year-long aggressive policy results:
+
+| Variant | Day 14 sustainable nuggets/s | Day 90 | Day 365 | Year starvation |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline | 161 | 137 | 123 | 99.95% |
+| Cheaper Maurice | 415 | 358 | 324 | 99.94% |
+| Fixed fuel | 2,914 | 2,914 | 2,914 | 99.92% |
+| Combined | 9,874 | 12,500 | 14,424 | 0% |
+
+The baseline buys its last Maurice at hour 7 and cannot passively afford
+another at the final checkpoint. In the 90-day sweep only the 30-egg
+fuel cases with multipliers 1.15, 1.2 and 1.25 avoided starvation.
+Heavy manual flame clicking reduces baseline sustainable throughput from
+150 to 45 nuggets/s at day 30, versus about 10,967 for either habit with
+the combined experiment. These are policy-specific observations, not
+evidence that all players stall or that the candidate constants are optimal.
+No production code is changed.
