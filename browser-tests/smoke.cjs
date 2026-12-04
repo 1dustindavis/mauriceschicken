@@ -1,0 +1,158 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const key = 'chicken_clicker_save_v1';
+const server = spawn('python3', ['-m','http.server','8765','--bind','127.0.0.1'], {stdio:'ignore'});
+const url = 'http://127.0.0.1:8765';
+let browser, failures = 0;
+const advanced = {eggs:6000000,lifetimeEggs:12000000,eggsPerClick:5,totalClicks:300,nuggets:1000,totalNuggets:1000,totalFlameClicks:0,totalNuggetUpgradesPurchased:0,producers:[{id:'maurice',owned:1}],nuggetUpgrades:[]};
+async function scenario(name, fn, options = {}) {
+  const context = await browser.newContext(options.mobile ? {viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:3} : {viewport:{width:1280,height:900}});
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(({key, raw, fail}) => {
+    if (sessionStorage.getItem('seeded') !== 'yes') {
+      if (raw !== null) localStorage.setItem(key, raw);
+      sessionStorage.setItem('seeded','yes');
+    }
+    window.storageFailures = {read:fail === 'read',write:fail === 'write',remove:fail === 'remove'};
+    for (const [method, flag] of [['getItem','read'],['setItem','write'],['removeItem','remove']]) {
+      const original = Storage.prototype[method];
+      Storage.prototype[method] = function(k,...args) {
+        if (this === localStorage && k === key && window.storageFailures[flag]) throw new Error('simulated storage failure');
+        return original.call(this,k,...args);
+      };
+    }
+  }, {key,raw:options.raw ?? (options.save ? JSON.stringify(options.save) : null),fail:options.fail});
+  try {
+    await page.goto(url);
+    await fn(page);
+    assert.deepEqual(errors,[]);
+    console.log('PASS '+name);
+  } catch(e) { failures++; console.error('FAIL '+name+': '+e.stack); }
+  finally { await context.close(); }
+}
+const value = (p, expression) => p.evaluate(expression);
+const saved = p => p.evaluate(k => JSON.parse(localStorage.getItem(k)),key);
+const raw = p => p.evaluate(k => localStorage.getItem(k),key);
+const hidden = (p,id) => p.locator(id).evaluate(el=>el.hidden);
+async function reset(p,accept) {
+  p.once('dialog',d=>accept?d.accept():d.dismiss());
+  await p.locator('#reset').click();
+}
+(async()=>{
+  try {
+    for(let i=0;i<50;i++){try{if((await fetch(url)).ok)break;}catch{} await new Promise(r=>setTimeout(r,100));}
+    browser=await chromium.launch({headless:true});
+    await scenario('fresh game, rapid pointer clicks, keyboard and producer purchase',async p=>{
+      assert.equal(await value(p,'state.eggs'),0);
+      const button=p.locator('#chicken');
+      await button.click({clickCount:20,delay:5});
+      assert.equal(await value(p,'state.totalClicks'),20);
+      await button.focus(); await p.keyboard.press('Enter'); await p.keyboard.press('Space');
+      assert.equal(await value(p,'state.totalClicks'),22);
+      await p.locator('[data-control="nest-buy"]').click();
+      assert.equal(await value(p,'producers[0].owned'),1);
+      assert.equal((await saved(p)).totalClicks,22);
+      await p.reload();
+      assert.equal(await value(p,'producers[0].owned'),1);
+    });
+    await scenario('advanced save, purchase, immediate consumption, pause/resume and focus',async p=>{
+      assert.equal(await value(p,'state.totalClicks'),300);
+      assert.equal(await hidden(p,'#egg-spend-stat'),true);
+      await p.locator('[data-control="fryer-buy"]').click();
+      assert.equal(await hidden(p,'#egg-spend-stat'),false);
+      assert.equal(await p.locator('#nps').textContent(),'0.3');
+      const pause=p.locator('[data-control="fryer-pause"]');
+      await pause.focus(); await p.keyboard.press('Enter');
+      assert.equal(await hidden(p,'#egg-spend-stat'),true);
+      assert.equal(await value(p,'document.activeElement.dataset.control'),'fryer-pause');
+      await p.keyboard.press('Enter');
+      assert.equal(await hidden(p,'#egg-spend-stat'),false);
+      assert.equal((await saved(p)).nuggetUpgrades[0].paused,false);
+      await p.locator('#flame-btn').click();
+      assert.equal(await value(p,'state.totalFlameClicks'),1);
+      await p.reload();
+      assert.equal(await value(p,'nuggetUpgrades[0].owned'),1);
+    },{save:advanced});
+    await scenario('fuel starvation and recovery',async p=>{
+      await p.evaluate(()=>{state.eggs=0; nuggetUpgrades[4].owned=100;render();});
+      assert.equal(await hidden(p,'#fuel-warning'),false);
+      await p.evaluate(()=>{state.eggs=100000000;render();});
+      assert.equal(await hidden(p,'#fuel-warning'),true);
+    },{save:advanced});
+    await scenario('corrupt save survives purchase, autosave, unload and canceled reset',async p=>{
+      assert.equal(await hidden(p,'#save-warning'),false);
+      await p.locator('#chicken').click({clickCount:20});
+      await p.locator('[data-control="nest-buy"]').click();
+      await p.waitForTimeout(5200);
+      await p.evaluate(()=>window.dispatchEvent(new Event('beforeunload')));
+      assert.equal(await raw(p),'{');
+      await reset(p,false);
+      assert.equal(await raw(p),'{');
+      await reset(p,true);
+      assert.equal(await hidden(p,'#save-warning'),true);
+      assert.equal((await saved(p)).eggs,0);
+      await p.locator('#chicken').click();
+      await p.waitForTimeout(5200);
+      assert.equal((await saved(p)).eggs,1);
+    },{raw:'{'});
+    await scenario('read failure remains blocked after storage recovers',async p=>{
+      await p.evaluate(()=>{window.storageFailures.read=false;save();});
+      assert.equal(await hidden(p,'#save-warning'),false);
+      assert.equal((await saved(p)).eggs,6000000);
+      await p.reload();
+      await p.evaluate(()=>{window.storageFailures.read=false;load();render();});
+      assert.equal(await hidden(p,'#save-warning'),true);
+      assert.equal(await value(p,'state.totalClicks'),300);
+    },{save:advanced,fail:'read'});
+    await scenario('write failure retries, removal failure preserves state',async p=>{
+      await p.evaluate(()=>{window.storageFailures.write=true;save();});
+      assert.equal(await hidden(p,'#save-warning'),false);
+      await p.evaluate(()=>{window.storageFailures.write=false;save();window.storageFailures.remove=true;});
+      assert.equal(await hidden(p,'#save-warning'),true);
+      await reset(p,true);
+      assert.equal(await value(p,'state.totalClicks'),300);
+      assert.equal((await saved(p)).totalClicks,300);
+      await p.evaluate(()=>{window.storageFailures.remove=false;});
+      await reset(p,true);
+      assert.equal(await value(p,'state.totalClicks'),0);
+      assert.equal((await saved(p)).totalClicks,0);
+    },{save:advanced});
+    await scenario('mobile viewport, touch, zoom metadata and scroll',async p=>{
+      assert.equal(await p.locator('meta[name=viewport]').getAttribute('content'),'width=device-width, initial-scale=1.0');
+      await p.locator('#chicken').tap();
+      assert.equal(await value(p,'state.totalClicks'),301);
+      await p.locator('[data-control="fryer-buy"]').tap();
+      await p.locator('[data-control="fryer-pause"]').tap();
+      assert.equal(await value(p,'nuggetUpgrades[0].paused'),true);
+      assert.ok(await value(p,'document.documentElement.scrollWidth <= innerWidth + 1'));
+      await p.screenshot({path:'mobile-smoke.png',fullPage:true});
+    },{save:advanced,mobile:true});
+    await scenario('elapsed time simulation independent of rendering throttle',async p=>{
+      const result=await p.evaluate(()=>{
+        const before=state.eggs;
+        const eps=totalEps(producers);
+        const original=Date.now;
+        const start=original();
+        const raf=window.requestAnimationFrame;
+        window.requestAnimationFrame=()=>0;
+        state.lastTick=start;
+        lastStatsRender=start;
+        Date.now=()=>start+20;
+        tick();
+        Date.now=()=>start+40;
+        tick();
+        Date.now=()=>start+9*3600000;
+        tick();
+        Date.now=original;
+        window.requestAnimationFrame=raf;
+        state.lastTick=original();
+        return {actual:state.eggs-before,expected:eps*9*3600};
+      });
+      assert.ok(Math.abs(result.actual-result.expected)<0.01);
+    },{save:advanced});
+  } finally {if(browser)await browser.close();server.kill();}
+  if(failures)process.exitCode=1;
+})().catch(e=>{console.error(e);process.exitCode=1;});
