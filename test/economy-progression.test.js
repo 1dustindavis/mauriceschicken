@@ -56,3 +56,59 @@ test("baseline aggressive strategy reproduces starvation; combined experiment im
 test("duration bounds reject invalid inputs", () => {
   for (const days of [0, -1, 1.5, Infinity, 366]) assert.throws(() => simulate(strategies.active, {}, days), RangeError);
 });
+
+test("year-long baseline reveals permanent egg reinvestment stall under aggressive policy", () => {
+  const result = simulate(strategies.aggressive, {}, 365);
+  assert.deepEqual(result.checkpoints.map(x => x.day), [1,3,7,14,30,90,365]);
+  const a = result.affordability.maurice;
+  assert.equal(a.count, result.checkpoints.at(-1).producers.maurice);
+  assert.ok(a.sinceLast > 300 * 86400);
+  assert.equal(a.waitSeconds, null);
+  assert.ok(result.checkpoints.at(-1).starvedFraction > 0.99);
+});
+
+test("fixed fuel variants respect requested cost throughout the supported range", () => {
+  for (const passiveFuel of [30,60,90,120,150,31]) {
+    const result = simulate(strategies.aggressive, { passiveFuel }, 14);
+    const end = result.checkpoints.at(-1);
+    assert.ok(Math.abs(end.demand / end.capacity - passiveFuel) < 1e-8);
+  }
+  for (const passiveFuel of [0,29,151,NaN,30.5]) assert.throws(() => simulate(strategies.active, { passiveFuel }), RangeError);
+  for (const mauriceGrowth of [1,NaN,Infinity,2.1]) assert.throws(() => simulate(strategies.active, { mauriceGrowth }), RangeError);
+});
+
+test("manual flame engagement affects baseline passive fuel but not fixed fuel experiment", () => {
+  const policy = { ...strategies.aggressive, flameClicks: 100 };
+  const baseline = simulate(policy, {}, 30);
+  const fixed = simulate(policy, { passiveFuel: 60 }, 30);
+  assert.ok(baseline.totalFlameClicks > simulate(strategies.aggressive, {}, 30).totalFlameClicks);
+  const a = baseline.checkpoints.at(-1), b = fixed.checkpoints.at(-1);
+  assert.ok(a.demand / a.capacity > 60);
+  assert.ok(Math.abs(b.demand / b.capacity - 60) < 1e-8);
+});
+
+test("purchase diagnostics match inventory and distinguish locked or unfinanceable upgrades", () => {
+  const idle = simulate({ ...strategies.casual, clicks: 0 }, {}, 1);
+  assert.equal(idle.affordability.maurice.waitSeconds, null);
+  assert.equal(idle.affordability.fryer.first, null);
+  assert.equal(idle.affordability.nest.waitSeconds, null);
+  const result = simulate(strategies.active, variants.combined, 90);
+  const end = result.checkpoints.at(-1);
+  for (const [id, count] of Object.entries({...end.producers, ...end.factories})) {
+    const a = result.affordability[id];
+    assert.equal(a.count, count);
+    assert.ok(a.nextCost > 0);
+    assert.ok(a.waitSeconds === null || a.waitSeconds >= 0);
+    if (count) assert.ok(a.first <= a.last && a.last <= 90*86400);
+  }
+});
+
+test("study covers all 54 combinations with finite metrics", () => {
+  const { runStudy } = require("../scripts/economy-study.js");
+  const study = runStudy();
+  assert.deepEqual(Object.values(study).map(x => x.length), [12,30,12]);
+  for (const row of Object.values(study).flat()) {
+    assert.ok(Number.isFinite(row.sustainableNps));
+    assert.ok(row.starvedFraction === null || row.starvedFraction >= 0 && row.starvedFraction <= 1);
+  }
+});
