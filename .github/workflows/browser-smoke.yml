@@ -1,8 +1,9 @@
 name: Browser smoke tests
 on:
-  pull_request:
   push:
-    branches: [fix/game-reliability-tests]
+    branches: [main]
+  pull_request:
+    branches: [main]
 permissions:
   contents: read
 jobs:
