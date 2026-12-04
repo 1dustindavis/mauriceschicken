@@ -58,7 +58,7 @@ test("duration bounds reject invalid inputs", () => {
 });
 
 test("year-long baseline reveals permanent egg reinvestment stall under aggressive policy", () => {
-  const result = simulate(strategies.aggressive, {}, 365);
+  const result = simulate(strategies.aggressive, variants.baseline, 365);
   assert.deepEqual(result.checkpoints.map(x => x.day), [1,3,7,14,30,90,365]);
   const a = result.affordability.maurice;
   assert.equal(a.count, result.checkpoints.at(-1).producers.maurice);
@@ -79,9 +79,9 @@ test("fixed fuel variants respect requested cost throughout the supported range"
 
 test("manual flame engagement affects baseline passive fuel but not fixed fuel experiment", () => {
   const policy = { ...strategies.aggressive, flameClicks: 100 };
-  const baseline = simulate(policy, {}, 30);
+  const baseline = simulate(policy, variants.baseline, 30);
   const fixed = simulate(policy, { passiveFuel: 60 }, 30);
-  assert.ok(baseline.totalFlameClicks > simulate(strategies.aggressive, {}, 30).totalFlameClicks);
+  assert.ok(baseline.totalFlameClicks > simulate(strategies.aggressive, variants.baseline, 30).totalFlameClicks);
   const a = baseline.checkpoints.at(-1), b = fixed.checkpoints.at(-1);
   assert.ok(a.demand / a.capacity > 60);
   assert.ok(Math.abs(b.demand / b.capacity - 60) < 1e-8);
@@ -110,5 +110,11 @@ test("study covers all 54 combinations with finite metrics", () => {
   for (const row of Object.values(study).flat()) {
     assert.ok(Number.isFinite(row.sustainableNps));
     assert.ok(row.starvedFraction === null || row.starvedFraction >= 0 && row.starvedFraction <= 1);
+  }
+});
+
+test("default simulation exactly matches the combined candidate now deployed by the core", () => {
+  for (const policy of Object.values(strategies)) {
+    assert.deepEqual(simulate(policy, {}, 90), simulate(policy, variants.combined, 90));
   }
 });
