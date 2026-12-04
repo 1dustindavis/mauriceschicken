@@ -14,6 +14,7 @@ const {
   lifetimeStatistics,
   actualNps,
   flameEggCost,
+  passiveEggCost,
   clickFlame: applyFlameClick,
   buyNuggetUpgrade,
   applyNuggetPassiveGain,
@@ -326,7 +327,7 @@ function renderStats() {
   eggStatusEl.classList.toggle("has-spend", showEggSpend);
 
   if (showEggSpend) {
-    const cost = flameEggCost(state);
+    const cost = passiveEggCost();
     const spendPerSecond = nuggetPerSecond * cost;
     const spendText = formatNumber(spendPerSecond, { preserveFractionBelowTen: true });
     eggSpendEl.textContent = spendText;

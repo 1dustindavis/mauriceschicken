@@ -131,3 +131,19 @@ test("only confirmed successful reset unblocks saving after a corrupt load", () 
   assert.ok(f.persistence.save());
   assert.equal(JSON.parse(f.raw()).eggs, 0);
 });
+
+test("existing advanced saves use new passive pricing without losing counters or ownership", () => {
+  const f = fixture(JSON.stringify({ eggs: 100, lastSaved: 99990000,
+    lifetimeEggs: 1e9, totalFlameClicks: 1000, totalNuggetUpgradesPurchased: 20,
+    nuggets: 10, totalNuggets: 1000,
+    producers: [{ id: "maurice", owned: 10 }],
+    nuggetUpgrades: [{ id: "reactor", owned: 20 }] }));
+  assert.ok(f.persistence.load());
+  assert.equal(f.state.totalFlameClicks, 1000);
+  assert.equal(f.state.totalNuggetUpgradesPurchased, 20);
+  assert.equal(f.producers[5].owned, 10);
+  assert.equal(f.upgrades[4].owned, 20);
+  assert.equal(f.state.nuggets, 34010);
+  assert.equal(f.state.eggs, 180100);
+  assert.equal(core.flameEggCost(f.state), 1270);
+});

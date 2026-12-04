@@ -15,7 +15,7 @@
       id: "maurice",
       name: "Maurice",
       baseCost: 5000000,
-      costMultiplier: 2,
+      costMultiplier: 1.25,
       eps: 12000,
       owned: 0,
       blurb: "A farmer with a suspiciously polished supply chain. What's he going to do with all these chickens?",
@@ -190,6 +190,11 @@
     return true;
   }
 
+  // Automated fuel pricing is independent of manual cooking and purchase history.
+  function passiveEggCost() {
+    return 30;
+  }
+
   function fuelLimitedGain(eggs, cost, capacity, seconds) {
     return Math.max(0, Math.min(capacity * seconds, eggs / cost));
   }
@@ -198,11 +203,10 @@
   function actualNps(state, producers, upgrades, seconds = 1) {
     if (!isNuggetSectionUnlocked(producers) || seconds <= 0) return 0;
     return fuelLimitedGain(state.eggs + totalEps(producers) * seconds,
-      flameEggCost(state), totalNps(upgrades, state.factoryPaused), seconds) / seconds;
+      passiveEggCost(), totalNps(upgrades, state.factoryPaused), seconds) / seconds;
   }
 
-  function applyNuggetPassiveGain(state, eggProducers, upgrades, seconds) {
-    const eggCost = flameEggCost(state);
+  function applyNuggetPassiveGain(state, eggProducers, upgrades, seconds, eggCost = passiveEggCost()) {
     const gain = fuelLimitedGain(state.eggs, eggCost, totalNps(upgrades, state.factoryPaused), seconds);
     if (gain <= 0) return 0;
 
@@ -255,6 +259,7 @@
     lifetimeStatistics,
     actualNps,
     flameEggCost,
+    passiveEggCost,
     flameNuggetYield,
     clickFlame,
     buyNuggetUpgrade,

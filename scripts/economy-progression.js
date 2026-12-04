@@ -7,22 +7,15 @@ const strategies = {
   aggressive: { sessions: 24, clicks: 250, reserve: 0, capOffline: false },
 };
 const variants = {
-  baseline: {},
-  cheaperMaurice: { mauriceGrowth: 1.25 },
-  fixedFuel: { passiveFuel: 30 },
+  baseline: { mauriceGrowth: 2, legacyFuel: true },
+  cheaperMaurice: { mauriceGrowth: 1.25, legacyFuel: true },
+  fixedFuel: { mauriceGrowth: 2, passiveFuel: 30 },
   combined: { mauriceGrowth: 1.25, passiveFuel: 30 },
 };
 
-// Experimental fuel pricing changes only the inputs to the real passive core.
-// Manual flame clicks and lifetime counters retain their original behavior.
-function fuelState(state, variant) {
-  return variant.passiveFuel === undefined ? state : {
-    ...state, totalFlameClicks: 0, totalNuggetUpgradesPurchased: (variant.passiveFuel - 30) / 2,
-  };
-}
-
+// Historical experiments explicitly select legacy pricing; default runs use live pricing.
 function fuelCost(state, variant) {
-  return core.flameEggCost(fuelState(state, variant));
+  return variant.legacyFuel ? core.flameEggCost(state) : variant.passiveFuel ?? core.passiveEggCost();
 }
 
 function simulate(strategy, variant = {}, days = 14) {
@@ -110,11 +103,7 @@ function simulate(strategy, variant = {}, days = 14) {
     }
     core.applyPassiveGain(state, producers, seconds);
     if (core.isNuggetSectionUnlocked(producers)) {
-      const inputs = fuelState(state, variant);
-      core.applyNuggetPassiveGain(inputs, producers, upgrades, seconds);
-      if (inputs !== state) {
-        for (const key of ["eggs", "nuggets", "totalNuggets"]) state[key] = inputs[key];
-      }
+      core.applyNuggetPassiveGain(state, producers, upgrades, seconds, fuelCost(state, variant));
     }
     creditedSeconds += seconds;
     game.elapsed += interval;

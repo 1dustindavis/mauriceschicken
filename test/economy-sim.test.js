@@ -32,6 +32,7 @@ test("surplus production conserves eggs and runs at full capacity", () => {
 
 test("late-game deficit exhausts stock and limits output to incoming fuel", () => {
   const game = lateGame();
+  game.upgrades.find(p => p.id === "reactor").owned = 100;
   const before = metrics(game);
   assert.ok(before.net < 0);
   const seconds = Math.ceil(before.depletionSeconds) + 1;
@@ -45,12 +46,13 @@ test("late-game deficit exhausts stock and limits output to incoming fuel", () =
 
 test("pausing rebuilds stock but does not fix the underlying deficit", () => {
   const game = lateGame();
+  game.upgrades.find(p => p.id === "reactor").owned = 100;
   const before = metrics(game);
-  game.upgrades.forEach(p => { p.paused = true; });
+  game.state.factoryPaused = true;
   const paused = advance(game, 48 * 3600);
   close(paused.eggs, before.eggs + before.eps * 48 * 3600);
   assert.equal(paused.nuggets, before.nuggets);
-  game.upgrades.forEach(p => { p.paused = false; });
+  game.state.factoryPaused = false;
   assert.equal(metrics(game).net, before.net);
   assert.ok(metrics(game).depletionSeconds > before.depletionSeconds);
 });
@@ -58,6 +60,7 @@ test("pausing rebuilds stock but does not fix the underlying deficit", () => {
 test("constant-rate bulk advancement agrees with shorter steps across starvation", () => {
   const bulk = lateGame();
   const stepped = lateGame();
+  for (const game of [bulk, stepped]) game.upgrades.find(p => p.id === "reactor").owned = 100;
   const a = advance(bulk, 86400);
   for (let i = 0; i < 1440; i++) advance(stepped, 60);
   const b = metrics(stepped);

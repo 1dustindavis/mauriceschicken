@@ -121,7 +121,7 @@ test("passive nugget generation consumes eggs", () => {
   upgrades.find((item) => item.id === "fryer").owned = 4;
 
   const beforeEggs = state.eggs;
-  const passiveFlameCost = flameEggCost(state);
+  const passiveFlameCost = require('../game-core.js').passiveEggCost();
   const gain = applyNuggetPassiveGain(state, eggProducers, upgrades, 2);
 
   assert.equal(gain > 0, true);
@@ -239,4 +239,37 @@ test("projected throughput matches simulation for fractional, mixed and fuel-lim
       if (!reactorCount) assert.ok(Math.abs(projected - 0.6) < 1e-9);
     }
   }
+});
+
+test("Maurice retains initial price and scales by 1.25", () => {
+  const { producerCost } = require("../game-core.js");
+  const maurice = createDefaultProducers().find(p => p.id === "maurice");
+  for (const [owned, cost] of [[0,5000000],[1,6250000],[2,7812500]]) {
+    maurice.owned = owned;
+    assert.equal(producerCost(maurice), cost);
+  }
+});
+
+test("manual clicks and factory purchases never increase passive fuel price", () => {
+  const core = require("../game-core.js");
+  const state = createInitialState();
+  const producers = createDefaultProducers();
+  const upgrades = createDefaultNuggetUpgrades();
+  producers[5].owned = 1;
+  upgrades[4].owned = 10;
+  state.totalFlameClicks = 1000;
+  state.totalNuggetUpgradesPurchased = 20;
+  assert.equal(core.passiveEggCost(), 30);
+  assert.equal(flameEggCost(state), 1270);
+  const before = core.actualNps(state, producers, upgrades);
+  state.eggs = 100000;
+  assert.ok(clickFlame(state, producers));
+  state.nuggets = 100000;
+  assert.ok(buyNuggetUpgrade(state, upgrades, "fryer"));
+  assert.ok(flameEggCost(state) > 1270);
+  state.eggs = 0;
+  assert.equal(core.actualNps(state, producers, upgrades), before);
+  state.eggs = 3000;
+  assert.equal(core.applyNuggetPassiveGain(state, producers, upgrades, 1), 100);
+  assert.equal(state.eggs, 0);
 });

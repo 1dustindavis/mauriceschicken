@@ -96,7 +96,7 @@ async function reset(p,accept) {
     });
     await scenario('advanced save, purchase, immediate consumption, pause/resume and focus',async p=>{
       assert.equal(await value(p,'state.totalClicks'),300);
-      assert.equal(await p.locator('[data-control="maurice-buy"]').getAttribute('aria-label'),'Buy Maurice for 10,000,000 eggs');
+      assert.equal(await p.locator('[data-control="maurice-buy"]').getAttribute('aria-label'),'Buy Maurice for 6,250,000 eggs');
       assert.equal(await p.locator('[data-control="fryer-buy"]').textContent(),'Buy for 75 🍗');
       assert.equal(await p.locator('[data-control="fryer-buy"]').getAttribute('aria-label'),'Buy Auto Fryer for 75 nuggets');
       assert.equal(await hidden(p,'#egg-spend-stat'),true);
@@ -116,6 +116,16 @@ async function reset(p,accept) {
       assert.equal(await value(p,'state.totalFlameClicks'),1);
       await p.reload();
       assert.equal(await value(p,'nuggetUpgrades[0].owned'),1);
+    },{save:advanced});
+    await scenario('automatic fuel cost is independent of manual cooking history',async p=>{
+      await p.evaluate(()=>{state.eggs=100000000;state.totalFlameClicks=1000;state.totalNuggetUpgradesPurchased=20;nuggetUpgrades[4].owned=1;render();});
+      assert.equal(await value(p,'passiveEggCost()'),30);
+      assert.equal(await value(p,'flameEggCost(state)'),1270);
+      assert.equal(await p.locator('#egg-spend').textContent(),await value(p,'formatNumber(5100, { preserveFractionBelowTen: true })'));
+      assert.equal(await hidden(p,'#fuel-warning'),true);
+      await p.locator('#flame-btn').click();
+      assert.equal(await value(p,'state.totalFlameClicks'),1001);
+      assert.equal(await p.locator('#egg-spend').textContent(),await value(p,'formatNumber(5100, { preserveFractionBelowTen: true })'));
     },{save:advanced});
     await scenario('fuel starvation and recovery',async p=>{
       await p.evaluate(()=>{state.eggs=0; nuggetUpgrades[4].owned=100;render();});

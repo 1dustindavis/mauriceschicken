@@ -13,8 +13,8 @@ function createEconomy() {
 function metrics(game) {
   const { state, producers, upgrades } = game;
   const eps = core.totalEps(producers);
-  const capacity = core.isNuggetSectionUnlocked(producers) ? core.totalNps(upgrades) : 0;
-  const fuelCost = core.flameEggCost(state);
+  const capacity = core.isNuggetSectionUnlocked(producers) ? core.totalNps(upgrades, state.factoryPaused) : 0;
+  const fuelCost = core.passiveEggCost();
   const demand = capacity * fuelCost;
   const net = eps - demand;
   return {
@@ -71,10 +71,10 @@ function runScenarios() {
   rows.push({ scenario: "Late game: 1h", ...metrics(late) });
   advance(late, 23 * 3600);
   rows.push({ scenario: "Late game: 24h", ...metrics(late) });
-  late.upgrades.forEach(p => { p.paused = true; });
+  late.state.factoryPaused = true;
   advance(late, 48 * 3600);
   rows.push({ scenario: "Factories paused: 48h", ...metrics(late) });
-  late.upgrades.forEach(p => { p.paused = false; });
+  late.state.factoryPaused = false;
   advance(late, 3600);
   rows.push({ scenario: "Factories resumed: 1h", ...metrics(late) });
   return rows;
