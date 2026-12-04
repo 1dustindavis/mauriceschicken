@@ -16,7 +16,7 @@ Lifetime statistics show cumulative eggs, clicks and purchases since the current
 
 Run `node scripts/economy-sim.js` for a readable baseline report, or append
 `--json` for machine-readable output. The simulation uses the real game core
-without changing production constants or browser behavior.
+using the current production constants and browser-independent behavior.
 
 Scenarios include 1,000 initial clicks followed by hourly egg reinvestment
 (shortest affordable marginal payback first), and a synthetic late-game
@@ -35,8 +35,7 @@ Time is simulated as continuous play with egg accrual before nugget
 conversion, matching the game tick order. Browser reload caps, UI,
 player decision timing between checkpoints and real-world engagement are
 not modeled. The tests check economic invariants rather than imposing
-unvalidated pacing targets. The current starvation fixture intentionally
-captures a known imbalance; revise it when a balancing change is designed.
+unvalidated pacing targets. The synthetic fixture illustrates fuel supply and demand under current rules.
 
 Run `npm test` to include the economy regression suite.
 
@@ -61,8 +60,8 @@ factories are running; utilization measures sustainable capacity at a checkpoint
 
 Experiments change the Maurice price multiplier from 2 to 1.25, fix passive
 fuel cost at 30 eggs/nugget (manual flame cost unchanged), or combine both.
-They use cloned producer data and isolated passive conversion inputs to the
-existing core; none of these settings affects the live browser game.
+Historical variants explicitly override producer price growth and passive fuel pricing.
+The combined variant now matches the live economy defaults.
 
 Initial results (day 14, aggressive policy):
 
@@ -113,4 +112,7 @@ Heavy manual flame clicking reduces baseline sustainable throughput from
 150 to 45 nuggets/s at day 30, versus about 10,967 for either habit with
 the combined experiment. These are policy-specific observations, not
 evidence that all players stall or that the candidate constants are optimal.
-No production code is changed.
+The tables above preserve the pre-balancing comparison. The combined variant
+is now the proposed production configuration: Maurice grows in price by 1.25x
+and automatic cooking costs 30 eggs per nugget. Manual flame pricing, initial
+unlock requirements, production rates and save schema are unchanged.
