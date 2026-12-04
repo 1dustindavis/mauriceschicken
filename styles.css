@@ -894,3 +894,11 @@ html {
     grid-template-columns: 1fr;
   }
 }
+
+.build-footer {
+  text-align: center;
+  color: #74654e;
+  font-size: 0.75rem;
+  padding: 12px 0 16px;
+  overflow-wrap: anywhere;
+}
