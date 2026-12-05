@@ -257,7 +257,30 @@ function compare(days = 14) {
     })));
 }
 
+// Hold daily click budget and reserve fixed while varying schedule and purchase policy.
+function restaurantSensitivity(days = 30) {
+  const schedules = [
+    { name: "twiceDaily", sessions: 2, clicks: 120, capOffline: true },
+    { name: "fourDaily", sessions: 4, clicks: 60, capOffline: true },
+    { name: "hourly", sessions: 24, clicks: 10, capOffline: true },
+    { name: "twiceDailyContinuous", sessions: 2, clicks: 120, capOffline: false },
+  ];
+  return schedules.flatMap(({name, ...schedule}) =>
+    ["payback", "highestOutput", "limited"].map(decision => {
+      const policy = {...schedule, reserve: .25, decision, restaurants: true, fullRestaurants: true};
+      return {schedule: name, decision, policy, ...simulate(policy, {}, days)};
+    }));
+}
+
 if (require.main === module) {
+  if (process.argv.includes("--restaurant-sensitivity")) {
+    const results = restaurantSensitivity();
+    if (process.argv.includes("--json")) console.log(JSON.stringify(results, null, 2));
+    else console.table(results.map(({schedule,decision,milestones,restaurant})=> {
+      const w=restaurant.phaseWindows.restaurant, all=restaurant.phaseWindows.restaurantAllPurchases;
+      return {schedule,decision,sauceHours:milestones.secretSaucePurchase===undefined?null:milestones.secretSaucePurchase/3600,teaserHours:milestones.distributionReveal===undefined?null:milestones.distributionReveal/3600,restaurantPurchaseSessions:w?.purchaseSessions??null,restaurantSessions:w?.sessions??null,longestRestaurantDroughtHours:w?w.longestDroughtSeconds/3600:null,longestAnyPurchaseDroughtHours:all?all.longestDroughtSeconds/3600:null};
+    }));
+  } else {
   const results = process.argv.includes("--restaurants")
     ? Object.entries(strategies).map(([strategy, policy]) => ({ variant: "live", strategy, ...simulate({ ...policy, restaurants: true, fullRestaurants: true }) }))
     : compare();
@@ -276,5 +299,6 @@ if (require.main === module) {
       sustainable: Math.round(last.sustainableNps), lifetimeNuggets: Math.round(last.lifetimeNuggets),
       starvedPct: last.starvedFraction === null ? null : Math.round(last.starvedFraction*100)};
   }));
+  }
 }
-module.exports = { strategies, variants, simulate, compare };
+module.exports = { strategies, variants, simulate, compare, restaurantSensitivity };
