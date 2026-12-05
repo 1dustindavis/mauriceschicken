@@ -222,7 +222,7 @@
     return gain;
   }
 
-  const SECRET_SAUCE = { revealAt: 1000000, cost: 2000000 };
+  const SECRET_SAUCE = { revealAt: 50000000, cost: 100000000 };
   const NUGGET_STAND = { baseCost: 10000, growth: 1.2, nuggetsPerSecond: 10, dollarsPerNugget: 1 };
 
   function canRevealSauce(state, producers) {
