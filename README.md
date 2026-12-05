@@ -120,26 +120,21 @@ unlock requirements, production rates and save schema are unchanged.
 ### Restaurant progression
 
 Run `node scripts/economy-progression.js --restaurants` (optionally `--json`)
-to simulate the complete restaurant phase. The policy saves for Secret Sauce,
-then reinvests in factory supply and restaurant capacity (up to 20 stands,
-then dollar-funded buildings by marginal cost per nugget/s). It avoids buying
-sales capacity above sustainable factory throughput and saves for Distribution
-Center after discovery. These are session-boundary observations, not optimal
-play or actual player forecasts.
+to simulate the complete restaurant phase. The policy reinvests in factory
+supply and sales capacity (up to 20 stands, then dollar-funded buildings by
+marginal cost per nugget/s). It avoids buying sales capacity above sustainable
+factory throughput. Session-boundary observations are not player forecasts.
 
-Initial expansion constants: Chicken Truck $5,000 / 50 nuggets per second;
-Maurice-fil-A Drive-Thru $50,000 / 300 nuggets per second. Both scale in cost
-by 1.25x and earn $1 per nugget. Distribution Center requires at least one
-Drive-Thru and $10M lifetime revenue, costs $25M, and is a one-time purchase
-with no production effect yet. Trucking is intentionally not implemented.
+Chicken Truck starts at $500,000 / 50 nuggets per second; Maurice-fil-A
+Drive-Thru starts at $10M / 300 nuggets per second. Both scale by 1.25x and
+earn $1 per nugget. Distribution Center is a hidden coming-soon teaser at
+$1B lifetime revenue with at least one Drive-Thru. It has no price, purchase
+action, ownership state or production effect. Trucking is not implemented.
 
-30-day scripted playthroughs (elapsed hours from a new save):
+90-day scripted playthroughs (elapsed hours from fresh save; preliminary):
 
-| Policy | Secret Sauce purchase | First truck | First drive-thru | Distribution reveal | Distribution purchase |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Casual | 96 | 108 | 108 | 120 | 120 |
-| Active | 20 | 21 | 21 | 23 | 24 |
-| Aggressive | 20 | 21 | 21 | 23 | 24 |
-
-These preliminary results show the restaurant stage is short relative to the
-factory stage; further tuning and sensitivity testing are needed before merge.
+| Policy | Secret Sauce purchase | First truck | First drive-thru | Distribution teaser |
+| --- | ---: | ---: | ---: | ---: |
+| Casual | 96 | 108 | 132 | 264 |
+| Active | 20 | 23 | 47 | 126 |
+| Aggressive | 20 | 23 | 47 | 126 |
