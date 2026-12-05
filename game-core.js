@@ -254,10 +254,10 @@
   }
 
   const RESTAURANT_BUILDINGS = [
-    { id: "truck", name: "Chicken Truck", field: "chickenTrucks", baseCost: 500000, growth: 1.25, nuggetsPerSecond: 50, dollarsPerNugget: 1.5 },
-    { id: "drive", name: "Maurice-fil-A Drive-Thru", field: "driveThrus", baseCost: 10000000, growth: 1.25, nuggetsPerSecond: 300, dollarsPerNugget: 2 },
+    { id: "truck", name: "Chicken Truck", field: "chickenTrucks", baseCost: 750000, growth: 1.25, nuggetsPerSecond: 50, dollarsPerNugget: 1.5 },
+    { id: "drive", name: "Maurice-fil-A Drive-Thru", field: "driveThrus", baseCost: 15000000, growth: 1.25, nuggetsPerSecond: 300, dollarsPerNugget: 2 },
   ];
-  const DISTRIBUTION_CENTER = { revealAt: 1000000000 };
+  const DISTRIBUTION_CENTER = { revealAt: 2000000000 };
 
   function restaurantBuildingCost(state, item) {
     return Math.floor(item.baseCost * Math.pow(item.growth, state[item.field]));
