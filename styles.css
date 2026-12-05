@@ -1003,7 +1003,7 @@ html {
   outline-offset: 3px;
 }
 
-#distribution-card[hidden], #restaurant-visuals[hidden], #distribution-complete[hidden] { display: none; }
+#distribution-card[hidden], #restaurant-visuals[hidden] { display: none; }
 .restaurant-visuals {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
@@ -1019,9 +1019,4 @@ html {
 }
 .restaurant-building div { font-size: 1.4rem; margin-top: 8px; }
 .restaurants-paused { opacity: .65; }
-#distribution-complete {
-  background: #fffaf5;
-  border: 1px solid #d88c84;
-  border-radius: 10px;
-  padding: 12px;
-}
+.restaurant-coming-soon { color: #98252a; font-size: .9rem; }
