@@ -63,3 +63,15 @@ test("restaurant state persists, accrues offline and resets", () => {
   assert.equal(b.state.nuggetStands, 0);
   assert.equal(b.state.dollars, 0);
 });
+
+test("restaurant progression reaches all milestones from a fresh save", () => {
+  const { strategies, simulate } = require("./scripts/economy-progression.js");
+  for (const policy of Object.values(strategies)) {
+    const { milestones } = simulate({ ...policy, restaurants: true }, {}, 14);
+    assert.ok(Number.isFinite(milestones.secretSauceReveal));
+    assert.ok(milestones.secretSauceReveal >= milestones.firstFactory);
+    assert.ok(milestones.secretSaucePurchase > milestones.secretSauceReveal);
+    assert.ok(Number.isFinite(milestones.firstNuggetStand));
+    assert.ok(milestones.firstNuggetStand >= milestones.secretSaucePurchase);
+  }
+});
