@@ -1,4 +1,5 @@
 const {
+  RESTAURANT_BUILDINGS, DISTRIBUTION_CENTER, restaurantBuildingCost, buyRestaurantBuilding, canRevealDistribution, buyDistributionCenter,
   SECRET_SAUCE, NUGGET_STAND, canRevealSauce, buySecretSauce, nuggetStandCost, buyNuggetStand, restaurantCapacity, applyRestaurantGain,
   createDefaultProducers,
   createDefaultNuggetUpgrades,
@@ -95,6 +96,37 @@ function renderRestaurants() {
   buy.disabled = state.nuggets < cost || !Number.isFinite(cost);
   buy.setAttribute("aria-label", `Buy Nugget Stand for ${formatRawNumber(cost, 0)} nuggets`);
   buy.title = `${formatRawNumber(cost, 0)} nuggets`;
+  for (const item of RESTAURANT_BUILDINGS) {
+    document.getElementById(item.id + "-title").textContent = item.name + " (" + state[item.field] + ")";
+    const button = document.getElementById("buy-" + item.id);
+    const price = restaurantBuildingCost(state, item);
+    button.textContent = "Buy for $" + formatNumber(price);
+    button.disabled = !Number.isFinite(price) || state.dollars < price;
+    button.setAttribute("aria-label", "Buy " + item.name + " for $" + formatRawNumber(price, 0));
+    button.title = "$" + formatRawNumber(price, 0);
+  }
+  const distribution = document.getElementById("buy-distribution");
+  document.getElementById("distribution-card").hidden = !canRevealDistribution(state) || state.distributionCenter;
+  distribution.disabled = state.distributionCenter || !canRevealDistribution(state) || state.dollars < DISTRIBUTION_CENTER.cost;
+  distribution.textContent = "Buy for $" + formatNumber(DISTRIBUTION_CENTER.cost);
+  distribution.title = "$" + formatRawNumber(DISTRIBUTION_CENTER.cost, 0);
+  distribution.setAttribute("aria-label", "Buy Distribution Center for $" + formatRawNumber(DISTRIBUTION_CENTER.cost, 0));
+  document.getElementById("distribution-complete").hidden = !state.distributionCenter;
+  const visuals = document.getElementById("restaurant-visuals");
+  const signature = [state.nuggetStands, state.chickenTrucks, state.driveThrus, state.distributionCenter, state.restaurantsPaused].join(":");
+  if (visuals.dataset.signature !== signature) {
+    visuals.dataset.signature = signature;
+    visuals.innerHTML = [
+      ["Nugget Stands", "🏪", state.nuggetStands],
+      ["Chicken Trucks", "🚚", state.chickenTrucks],
+      ["Drive-Thrus", "🍗", state.driveThrus],
+      ["Distribution Center", "📦", Number(state.distributionCenter)]
+    ].filter(entry => entry[2] > 0).map(([name, icon, count]) =>
+      '<div class="restaurant-building"><strong>' + name + ' · ' + formatNumber(count) + '</strong><div aria-hidden="true">' + icon.repeat(Math.min(count, 12)) + '</div></div>'
+    ).join("");
+    visuals.hidden = !visuals.innerHTML;
+    visuals.classList.toggle("restaurants-paused", state.restaurantsPaused);
+  }
   const toggle = document.getElementById("restaurant-toggle");
   toggle.textContent = state.restaurantsPaused ? "Resume restaurants" : "Pause restaurants";
   toggle.classList.toggle("factory-paused", state.restaurantsPaused);
@@ -105,7 +137,7 @@ function renderLifetimeStats() {
   for (const item of lifetimePanel.querySelectorAll('.restaurant-lifetime')) item.hidden = !state.secretSauce;
   document.getElementById('lifetime-dollars').textContent = '$' + formatNumber(state.lifetimeDollars);
   document.getElementById('lifetime-sold').textContent = formatNumber(state.nuggetsSold);
-  document.getElementById('lifetime-stands').textContent = formatNumber(state.nuggetStands);
+  document.getElementById('lifetime-stands').textContent = formatNumber(state.nuggetStands + state.chickenTrucks + state.driveThrus);
   for (const [key, value] of Object.entries(lifetimeStatistics(state, producers))) {
     const text = formatNumber(value);
     if (lifetimeFields[key].textContent !== text) lifetimeFields[key].textContent = text;
@@ -909,6 +941,16 @@ document.getElementById("buy-secret-sauce").addEventListener("click", () => {
 document.getElementById("buy-stand").addEventListener("click", () => {
   advanceProduction(Date.now());
   if (buyNuggetStand(state)) { render(); save(); }
+});
+for (const item of RESTAURANT_BUILDINGS) {
+  document.getElementById("buy-" + item.id).addEventListener("click", () => {
+    advanceProduction(Date.now());
+    if (buyRestaurantBuilding(state, item.id)) { render(); save(); }
+  });
+}
+document.getElementById("buy-distribution").addEventListener("click", () => {
+  advanceProduction(Date.now());
+  if (buyDistributionCenter(state)) { render(); save(); }
 });
 document.getElementById("restaurant-toggle").addEventListener("click", () => {
   if (!state.secretSauce) return;
