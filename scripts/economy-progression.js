@@ -113,7 +113,7 @@ function simulate(strategy, variant = {}, days = 14) {
               const choices = core.RESTAURANT_BUILDINGS.filter(item =>
                 core.restaurantBuildingCost(state, item) <= state.dollars &&
                 core.restaurantCapacity(state) + item.nuggetsPerSecond <= supply);
-              choices.sort((a,b) => core.restaurantBuildingCost(state,a)/a.nuggetsPerSecond - core.restaurantBuildingCost(state,b)/b.nuggetsPerSecond);
+              choices.sort((a,b) => core.restaurantBuildingCost(state,a)/(a.nuggetsPerSecond*a.dollarsPerNugget) - core.restaurantBuildingCost(state,b)/(b.nuggetsPerSecond*b.dollarsPerNugget));
               if (!choices.length || !core.buyRestaurantBuilding(state,choices[0].id)) break;
             }
           }
