@@ -481,7 +481,7 @@ html {
   color: #ffe39b;
 }
 
-#fuel-warning {
+#fuel-warning, #restaurant-warning {
   margin: 0;
   padding: 10px 12px;
   border: 1px solid #b98535;
@@ -493,7 +493,7 @@ html {
   line-height: 1.4;
 }
 
-#fuel-warning[hidden] {
+#fuel-warning[hidden], #restaurant-warning[hidden], #secret-sauce[hidden] {
   display: none;
 }
 
@@ -710,7 +710,7 @@ html {
   color: #b7c4d2;
 }
 
-#nugget-store-list {
+#nugget-store-list, #restaurant-store-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -954,3 +954,5 @@ html {
   font-size: 0.85rem;
 }
 .nugget-pause:disabled { opacity: 0.4; cursor: not-allowed; }
+
+#secret-sauce { margin-top: 8px; }
