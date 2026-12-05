@@ -272,6 +272,39 @@ async function reset(p,accept) {
       assert.equal(await value(p,'state.nuggetStands'),0);
     },{save:advanced,mobile});
     }
+    for (const mobile of [false, true]) {
+      const viewport = mobile ? 'mobile' : 'desktop';
+      await scenario(viewport+' full restaurant expansion and distribution', async p=>{
+        assert.equal(await p.locator('#distribution-card').isVisible(),false);
+        await p.locator('#buy-truck').click();
+        await p.locator('#buy-drive').click();
+        assert.equal(await value(p,'state.chickenTrucks'),1);
+        assert.equal(await value(p,'state.driveThrus'),1);
+        assert.equal(await p.locator('#distribution-card').isVisible(),false);
+        await screenshot(p,viewport+'-restaurant-expansion');
+        await p.evaluate(()=>{state.lifetimeDollars=DISTRIBUTION_CENTER.revealAt-1;state.dollars=DISTRIBUTION_CENTER.revealAt-1;save();});
+        await p.reload();
+        assert.equal(await p.locator('#distribution-card').isVisible(),false);
+        await p.evaluate(()=>{state.lifetimeDollars=DISTRIBUTION_CENTER.revealAt;render();});
+        assert.equal(await p.locator('#distribution-card').isVisible(),true);
+        assert.equal(await p.locator('#buy-distribution').isDisabled(),true);
+        await screenshot(p,viewport+'-distribution-revealed');
+        await p.evaluate(()=>{state.lifetimeDollars=DISTRIBUTION_CENTER.cost+55000;state.dollars=DISTRIBUTION_CENTER.cost;render();});
+        await p.locator('#buy-distribution').click();
+        assert.equal(await value(p,'state.distributionCenter'),true);
+        assert.equal(await p.locator('#distribution-card').isVisible(),false);
+        assert.equal(await p.locator('#distribution-complete').isVisible(),true);
+        await p.reload();
+        assert.equal(await value(p,'state.distributionCenter'),true);
+        assert.equal(await value(p,'state.chickenTrucks'),1);
+        assert.equal(await value(p,'state.driveThrus'),1);
+        assert.ok(await value(p,'document.documentElement.scrollWidth <= innerWidth + 1'));
+        await screenshot(p,viewport+'-distribution-complete');
+        await reset(p,true);
+        assert.equal(await p.locator('#restaurant-section').isVisible(),false);
+        assert.equal(await value(p,'state.distributionCenter'),false);
+      },{save:{...advanced,secretSauce:true,restaurantsPaused:true,nuggetStands:1,dollars:55000,lifetimeDollars:55000,totalNuggets:101000000},mobile});
+    }
     await scenario('elapsed time simulation independent of rendering throttle',async p=>{
       const result=await p.evaluate(()=>{
         const before=state.eggs;
