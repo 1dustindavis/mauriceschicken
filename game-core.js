@@ -98,7 +98,6 @@
       nuggetStands: 0,
       chickenTrucks: 0,
       driveThrus: 0,
-      distributionCenter: false,
       restaurantsPaused: false,
       revealedSecrets: 0,
       lastTick: Date.now(),
@@ -252,10 +251,10 @@
   }
 
   const RESTAURANT_BUILDINGS = [
-    { id: "truck", name: "Chicken Truck", field: "chickenTrucks", baseCost: 5000, growth: 1.25, nuggetsPerSecond: 50, dollarsPerNugget: 1 },
-    { id: "drive", name: "Maurice-fil-A Drive-Thru", field: "driveThrus", baseCost: 50000, growth: 1.25, nuggetsPerSecond: 300, dollarsPerNugget: 1 },
+    { id: "truck", name: "Chicken Truck", field: "chickenTrucks", baseCost: 500000, growth: 1.25, nuggetsPerSecond: 50, dollarsPerNugget: 1 },
+    { id: "drive", name: "Maurice-fil-A Drive-Thru", field: "driveThrus", baseCost: 10000000, growth: 1.25, nuggetsPerSecond: 300, dollarsPerNugget: 1 },
   ];
-  const DISTRIBUTION_CENTER = { revealAt: 10000000, cost: 25000000 };
+  const DISTRIBUTION_CENTER = { revealAt: 1000000000 };
 
   function restaurantBuildingCost(state, item) {
     return Math.floor(item.baseCost * Math.pow(item.growth, state[item.field]));
@@ -273,13 +272,6 @@
 
   function canRevealDistribution(state) {
     return state.secretSauce && state.driveThrus > 0 && state.lifetimeDollars >= DISTRIBUTION_CENTER.revealAt;
-  }
-
-  function buyDistributionCenter(state) {
-    if (state.distributionCenter || !canRevealDistribution(state) || state.dollars < DISTRIBUTION_CENTER.cost) return false;
-    state.dollars -= DISTRIBUTION_CENTER.cost;
-    state.distributionCenter = true;
-    return true;
   }
 
   function restaurantCapacity(state) {
@@ -322,7 +314,7 @@
   }
 
   return {
-    RESTAURANT_BUILDINGS, DISTRIBUTION_CENTER, restaurantBuildingCost, buyRestaurantBuilding, canRevealDistribution, buyDistributionCenter,
+    RESTAURANT_BUILDINGS, DISTRIBUTION_CENTER, restaurantBuildingCost, buyRestaurantBuilding, canRevealDistribution,
     SECRET_SAUCE, NUGGET_STAND, canRevealSauce, buySecretSauce, nuggetStandCost, buyNuggetStand, restaurantCapacity, applyRestaurantGain,
     DEFAULT_PRODUCERS,
     DEFAULT_NUGGET_UPGRADES,
