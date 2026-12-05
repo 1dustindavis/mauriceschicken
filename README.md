@@ -121,8 +121,9 @@ unlock requirements, production rates and save schema are unchanged.
 
 Run `node scripts/economy-progression.js --restaurants` (optionally `--json`)
 to simulate the complete restaurant phase. The policy reinvests in factory
-supply and sales capacity (up to 20 stands, then dollar-funded buildings by
-marginal cost per dollar/s). It avoids buying sales capacity above sustainable
+supply and sales capacity (stands first, then dollar-funded buildings by
+marginal cost per dollar/s). Stand ownership is uncapped by default; the
+optional strategy.standLimit permits comparison with the old capped policy. It avoids buying sales capacity above sustainable
 factory throughput. Session-boundary observations are not player forecasts.
 
 Chicken Truck starts at $750,000 / 50 nuggets per second at $1.50 each;
@@ -132,10 +133,22 @@ proportionally across enabled capacity. Distribution Center is a hidden
 coming-soon teaser at $2B lifetime revenue with at least one Drive-Thru. It has no price, purchase
 action, ownership state or production effect. Trucking is not implemented.
 
-30-day scripted playthroughs (elapsed hours from fresh save; preliminary):
+14-day scripted playthroughs with uncapped stands (elapsed hours from fresh save; preliminary):
 
 | Policy | Secret Sauce purchase | First truck | First drive-thru | Distribution teaser |
 | --- | ---: | ---: | ---: | ---: |
-| Casual | 96 | 120 | 132 | 264 |
-| Active | 20 | 24 | 51 | 133 |
-| Aggressive | 20 | 24 | 51 | 133 |
+| Casual | 96 | 120 | 132 | 252 |
+| Active | 20 | 24 | 47 | 128 |
+| Aggressive | 20 | 24 | 47 | 129 |
+
+
+The JSON output now includes restaurant milestone snapshots, daily balances,
+ownership, sustainable factory output, estimated sales/revenue rates, every
+restaurant purchase with elapsed time and cost, credited operating time,
+starvation, longest gap between restaurant purchases, and time since the
+last restaurant purchase. Purchase gaps include offline time and may include
+other phase purchases; they are not measures of engagement. Snapshot rates
+use a one-second supply estimate, and milestone times are session-boundary
+observations, not exact event times. Casual play continues to credit at most
+eight hours per session, unlike continuous active/aggressive play. No live
+economy constants are changed by these diagnostics.
