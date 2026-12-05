@@ -1002,3 +1002,26 @@ html {
   outline: 3px solid #862329;
   outline-offset: 3px;
 }
+
+#distribution-card[hidden], #restaurant-visuals[hidden], #distribution-complete[hidden] { display: none; }
+.restaurant-visuals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.restaurant-building {
+  background: #fffaf5;
+  border: 1px solid #e5aaa2;
+  border-radius: 10px;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.restaurant-building div { font-size: 1.4rem; margin-top: 8px; }
+.restaurants-paused { opacity: .65; }
+#distribution-complete {
+  background: #fffaf5;
+  border: 1px solid #d88c84;
+  border-radius: 10px;
+  padding: 12px;
+}
