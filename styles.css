@@ -401,7 +401,8 @@ html {
   cursor: not-allowed;
 }
 
-.hidden {
+.hidden,
+[hidden] {
   display: none !important;
 }
 
@@ -858,9 +859,14 @@ html {
     justify-content: start;
   }
 
-  .nugget-status.is-floating-top,
-  
+  .reset {
+    margin-left: auto;
+  }
 
+  .item {
+    grid-template-columns: 1fr;
+  }
+}
 .lifetime-stats {
   background: var(--card);
   border: 2px solid var(--line);
