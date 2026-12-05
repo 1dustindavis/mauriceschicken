@@ -15,9 +15,11 @@ test("all strategies progress from zero to automated nuggets without seeded reso
   }
 });
 
-test("offline strategy credits at most eight hours per session", () => {
-  assert.equal(simulate(strategies.casual, {}, 1).creditedSeconds, 16 * 3600);
+test("offline strategy credits at most twelve hours per session", () => {
+  assert.equal(simulate(strategies.casual, {}, 1).creditedSeconds, 24 * 3600);
   assert.equal(simulate(strategies.active, {}, 1).creditedSeconds, 24 * 3600);
+  assert.equal(simulate({...strategies.casual,sessions:1}, {}, 1).creditedSeconds, 12 * 3600);
+  assert.equal(simulate({...strategies.casual,offlineCapHours:8}, {}, 1).creditedSeconds, 16 * 3600);
 });
 
 test("reserve strategies preserve positive egg flow at checkpoints", () => {
