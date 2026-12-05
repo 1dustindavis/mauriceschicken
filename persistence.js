@@ -52,13 +52,13 @@
       if (typeof data.factoryPaused !== "boolean") throw new Error("Invalid factory pause flag");
       state.factoryPaused = data.factoryPaused;
     }
-    for (const field of ["secretSauce", "restaurantsPaused", "distributionCenter"]) {
+    for (const field of ["secretSauce", "restaurantsPaused"]) {
       if (data[field] !== undefined) {
         if (typeof data[field] !== "boolean") throw new Error("Invalid restaurant flag");
         state[field] = data[field];
       }
     }
-    if (!state.secretSauce && (state.nuggetStands || state.chickenTrucks || state.driveThrus || state.distributionCenter || state.dollars || state.lifetimeDollars || state.nuggetsSold)) throw new Error("Invalid locked restaurant state");
+    if (!state.secretSauce && (state.nuggetStands || state.chickenTrucks || state.driveThrus || state.dollars || state.lifetimeDollars || state.nuggetsSold)) throw new Error("Invalid locked restaurant state");
     if (state.eggsPerClick === 0) throw new Error("Invalid click yield");
     restoreItems(data.producers, producers);
     restoreItems(data.nuggetUpgrades, upgrades, true);
@@ -100,7 +100,6 @@
         const payload = Object.fromEntries(fields.map(field => [field, state[field]]));
         payload.factoryPaused = state.factoryPaused;
         payload.secretSauce = state.secretSauce;
-        payload.distributionCenter = state.distributionCenter;
         payload.restaurantsPaused = state.restaurantsPaused;
         payload.lastSaved = now();
         payload.producers = producers.map(({ id, owned }) => ({ id, owned }));
