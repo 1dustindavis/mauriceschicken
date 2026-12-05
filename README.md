@@ -116,3 +116,30 @@ The tables above preserve the pre-balancing comparison. The combined variant
 is now the proposed production configuration: Maurice grows in price by 1.25x
 and automatic cooking costs 30 eggs per nugget. Manual flame pricing, initial
 unlock requirements, production rates and save schema are unchanged.
+
+### Restaurant progression
+
+Run `node scripts/economy-progression.js --restaurants` (optionally `--json`)
+to simulate the complete restaurant phase. The policy saves for Secret Sauce,
+then reinvests in factory supply and restaurant capacity (up to 20 stands,
+then dollar-funded buildings by marginal cost per nugget/s). It avoids buying
+sales capacity above sustainable factory throughput and saves for Distribution
+Center after discovery. These are session-boundary observations, not optimal
+play or actual player forecasts.
+
+Initial expansion constants: Chicken Truck $5,000 / 50 nuggets per second;
+Maurice-fil-A Drive-Thru $50,000 / 300 nuggets per second. Both scale in cost
+by 1.25x and earn $1 per nugget. Distribution Center requires at least one
+Drive-Thru and $10M lifetime revenue, costs $25M, and is a one-time purchase
+with no production effect yet. Trucking is intentionally not implemented.
+
+30-day scripted playthroughs (elapsed hours from a new save):
+
+| Policy | Secret Sauce purchase | First truck | First drive-thru | Distribution reveal | Distribution purchase |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Casual | 96 | 108 | 108 | 120 | 120 |
+| Active | 20 | 21 | 21 | 23 | 24 |
+| Aggressive | 20 | 21 | 21 | 23 | 24 |
+
+These preliminary results show the restaurant stage is short relative to the
+factory stage; further tuning and sensitivity testing are needed before merge.
