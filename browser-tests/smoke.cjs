@@ -272,6 +272,59 @@ async function reset(p,accept) {
       assert.equal(await value(p,'state.nuggetStands'),0);
     },{save:advanced,mobile});
     }
+    for (const mobile of [false, true]) {
+      const viewport = mobile ? 'mobile' : 'desktop';
+      await scenario(viewport+' full restaurant expansion and distribution', async p=>{
+        assert.equal(await hidden(p,'#distribution-card'),true);
+        assert.equal(await p.locator('#distribution-card').isVisible(),false);
+        assert.equal(await p.locator('#distribution-card').evaluate(el=>getComputedStyle(el).display),'none');
+        assert.equal(await p.locator('#resource-bar').evaluate(el=>getComputedStyle(el).position),'sticky');
+        assert.equal(await p.locator('.restaurant-scene').evaluate(el=>getComputedStyle(el).position),'relative');
+        assert.match(await p.locator('#restaurant-section').evaluate(el=>getComputedStyle(el).backgroundImage),/rgb\(255, 247, 238\)/);
+        await p.locator('#buy-truck').click();
+        await p.locator('#buy-drive').click();
+        assert.equal(await value(p,'state.chickenTrucks'),1);
+        assert.equal(await value(p,'state.driveThrus'),1);
+        assert.match(await p.locator('.roadside-stand').first().textContent(),/🛖/);
+        assert.match(await p.locator('.roadside-truck').first().textContent(),/🚚/);
+        assert.match(await p.locator('.roadside-drive').first().textContent(),/🏪🍗/);
+        assert.equal(await p.locator('#distribution-card').isVisible(),false);
+        assert.equal(await p.locator('#resource-bar button:visible').count(),3);
+        await p.locator('[data-phase="farm"]').click();
+        await p.locator('[data-phase="restaurant-section"]').click();
+        assert.equal(await p.locator('#resource-bar').isVisible(),true);
+        await p.waitForFunction(()=>document.getElementById('resource-bar').getBoundingClientRect().top >= 0 && document.getElementById('resource-bar').getBoundingClientRect().top <= 9);
+        await screenshot(p,viewport+'-unified-resource-bar');
+        await p.locator('#restaurant-toggle').click();
+        await p.locator('#pause-truck').click();
+        assert.equal(await value(p,'state.truckPaused'),true);
+        assert.equal(await value(p,'restaurantCapacity(state)'),310);
+        await p.reload();
+        assert.equal(await value(p,'state.truckPaused'),true);
+        await p.locator('#pause-truck').click();
+        assert.equal(await value(p,'restaurantCapacity(state)'),360);
+        await p.locator('#restaurant-toggle').click();
+        await screenshot(p,viewport+'-restaurant-expansion');
+        await p.evaluate(()=>{state.lifetimeDollars=DISTRIBUTION_CENTER.revealAt-1;state.dollars=DISTRIBUTION_CENTER.revealAt-1;save();});
+        await p.reload();
+        assert.equal(await p.locator('#distribution-card').isVisible(),false);
+        await p.evaluate(()=>{state.lifetimeDollars=DISTRIBUTION_CENTER.revealAt;render();});
+        assert.equal(await p.locator('#distribution-card').isVisible(),true);
+        assert.equal(await p.locator('#distribution-card button').count(),0);
+        assert.match(await p.locator('#distribution-card').textContent(),/Coming soon/);
+        await p.evaluate(()=>save());
+        await p.reload();
+        assert.equal(await p.locator('#distribution-card').isVisible(),true);
+        assert.equal(await value(p,'state.chickenTrucks'),1);
+        assert.equal(await value(p,'state.driveThrus'),1);
+        assert.ok(await value(p,'document.documentElement.scrollWidth <= innerWidth + 1'));
+        await screenshot(p,viewport+'-distribution-teaser');
+        await reset(p,true);
+        assert.equal(await p.locator('#restaurant-section').isVisible(),false);
+        assert.equal(await p.locator('#resource-bar button:visible').count(),1);
+        assert.equal(await p.locator('#distribution-card').isVisible(),false);
+      },{save:{...advanced,secretSauce:true,restaurantsPaused:true,nuggetStands:1,dollars:15750000,lifetimeDollars:15750000,totalNuggets:101000000},mobile});
+    }
     await scenario('elapsed time simulation independent of rendering throttle',async p=>{
       const result=await p.evaluate(()=>{
         const before=state.eggs;

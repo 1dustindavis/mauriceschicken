@@ -50,6 +50,9 @@ function simulate(strategy, variant = {}, days = 14) {
       mark("secretSauceReveal", core.canRevealSauce(state, producers));
       mark("secretSaucePurchase", state.secretSauce);
       mark("firstNuggetStand", state.nuggetStands > 0);
+      mark("firstChickenTruck", state.chickenTrucks > 0);
+      mark("firstDriveThru", state.driveThrus > 0);
+      mark("distributionReveal", core.canRevealDistribution(state));
     }
   };
   function buyEggs() {
@@ -99,6 +102,22 @@ function simulate(strategy, variant = {}, days = 14) {
       else {
         if (!state.secretSauce) core.buySecretSauce(state, producers);
         if (state.secretSauce && !state.nuggetStands) core.buyNuggetStand(state);
+        if (state.secretSauce && strategy.fullRestaurants) {
+          // Continue investing in supply, then prioritize sales capacity within sustainable output.
+          buyFactories();
+          const supply = Math.min(core.totalNps(upgrades), core.totalEps(producers) / fuelCost(state, variant));
+          {
+            while (core.restaurantCapacity(state) + core.NUGGET_STAND.nuggetsPerSecond <= supply &&
+                   state.nuggetStands < 20 && core.buyNuggetStand(state)) {}
+            while (true) {
+              const choices = core.RESTAURANT_BUILDINGS.filter(item =>
+                core.restaurantBuildingCost(state, item) <= state.dollars &&
+                core.restaurantCapacity(state) + item.nuggetsPerSecond <= supply);
+              choices.sort((a,b) => core.restaurantBuildingCost(state,a)/(a.nuggetsPerSecond*a.dollarsPerNugget) - core.restaurantBuildingCost(state,b)/(b.nuggetsPerSecond*b.dollarsPerNugget));
+              if (!choices.length || !core.buyRestaurantBuilding(state,choices[0].id)) break;
+            }
+          }
+        }
       }
     }
     observe();
@@ -156,7 +175,7 @@ function compare(days = 14) {
 
 if (require.main === module) {
   const results = process.argv.includes("--restaurants")
-    ? Object.entries(strategies).map(([strategy, policy]) => ({ variant: "live", strategy, ...simulate({ ...policy, restaurants: true }) }))
+    ? Object.entries(strategies).map(([strategy, policy]) => ({ variant: "live", strategy, ...simulate({ ...policy, restaurants: true, fullRestaurants: true }) }))
     : compare();
   if (process.argv.includes("--json")) console.log(JSON.stringify(results, null, 2));
   else console.table(results.map(({variant,strategy,milestones,checkpoints}) => {
@@ -165,6 +184,9 @@ if (require.main === module) {
       sauceRevealHours: milestones.secretSauceReveal === undefined ? null : milestones.secretSauceReveal/3600,
       saucePurchaseHours: milestones.secretSaucePurchase === undefined ? null : milestones.secretSaucePurchase/3600,
       firstStandHours: milestones.firstNuggetStand === undefined ? null : milestones.firstNuggetStand/3600,
+      firstTruckHours: milestones.firstChickenTruck === undefined ? null : milestones.firstChickenTruck/3600,
+      firstDriveHours: milestones.firstDriveThru === undefined ? null : milestones.firstDriveThru/3600,
+      distributionRevealHours: milestones.distributionReveal === undefined ? null : milestones.distributionReveal/3600,
       firstFactoryHours: milestones.firstFactory === undefined ? null : milestones.firstFactory/3600,
       eps: Math.round(last.eps), capacity: Math.round(last.capacity),
       sustainable: Math.round(last.sustainableNps), lifetimeNuggets: Math.round(last.lifetimeNuggets),

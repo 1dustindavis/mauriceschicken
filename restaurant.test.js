@@ -75,3 +75,62 @@ test("restaurant progression reaches all milestones from a fresh save", () => {
     assert.ok(milestones.firstNuggetStand >= milestones.secretSaucePurchase);
   }
 });
+
+test("dollar purchases and mixed restaurant throughput conserve resources", () => {
+  const s = core.createInitialState();
+  s.dollars = 20000000;
+  assert.equal(core.buyRestaurantBuilding(s,"truck"), false);
+  s.secretSauce = true;
+  assert.equal(core.buyRestaurantBuilding(s,"truck"), true);
+  assert.equal(core.buyRestaurantBuilding(s,"drive"), true);
+  assert.equal(s.dollars,4250000);
+  assert.equal(core.restaurantBuildingCost(s,core.RESTAURANT_BUILDINGS[0]),937500);
+  s.nuggetStands = 1;
+  assert.equal(core.restaurantCapacity(s),360);
+  s.nuggets = 500;
+  assert.ok(Math.abs(core.applyRestaurantGain(s,2) - 500 * 685 / 360) < 1e-8);
+  assert.equal(s.nuggets,0);
+  assert.ok(Math.abs(s.dollars - (4250000 + 500 * 685 / 360)) < 1e-8);
+  assert.ok(Math.abs(s.nuggetsSold-500)<1e-8);
+  s.restaurantsPaused = true;
+  assert.equal(core.restaurantCapacity(s),0);
+});
+
+test("distribution teaser requires a drive-thru and lifetime revenue, without a purchase", () => {
+  const s = core.createInitialState();
+  s.secretSauce = true;
+  s.lifetimeDollars = core.DISTRIBUTION_CENTER.revealAt;
+  assert.equal(core.canRevealDistribution(s),false);
+  s.driveThrus = 1;
+  s.lifetimeDollars--;
+  assert.equal(core.canRevealDistribution(s),false);
+  s.lifetimeDollars++;
+  assert.equal(core.canRevealDistribution(s),true);
+  assert.equal(s.dollars,0);
+  assert.equal("cost" in core.DISTRIBUTION_CENTER,false);
+  assert.equal(core.buyDistributionCenter,undefined);
+});
+
+test("full restaurant simulation reaches distribution teaser for all strategies", () => {
+  const { strategies, simulate } = require("./scripts/economy-progression.js");
+  for (const policy of Object.values(strategies)) {
+    const { milestones:m } = simulate({...policy,restaurants:true,fullRestaurants:true},{},14);
+    assert.ok(Number.isFinite(m.distributionReveal));
+    assert.ok(m.firstNuggetStand <= m.firstChickenTruck);
+    assert.ok(m.firstDriveThru <= m.distributionReveal);
+    assert.ok(m.distributionReveal - m.secretSaucePurchase >= 72 * 3600);
+  }
+});
+
+test("individual restaurant pauses affect capacity and proportional revenue", () => {
+  const s = core.createInitialState();
+  Object.assign(s,{secretSauce:true,nuggetStands:1,chickenTrucks:1,driveThrus:1,nuggets:1000});
+  assert.deepEqual(core.restaurantRates(s),{capacity:360,sold:360,revenue:685});
+  s.truckPaused=true;
+  assert.deepEqual(core.restaurantRates(s),{capacity:310,sold:310,revenue:610});
+  s.restaurantsPaused=true;
+  assert.equal(core.applyRestaurantGain(s,1),0);
+  s.restaurantsPaused=false;
+  assert.equal(core.applyRestaurantGain(s,1),610);
+  assert.equal(s.nuggets,690);
+});

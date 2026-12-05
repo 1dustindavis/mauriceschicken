@@ -1,5 +1,6 @@
 const {
-  SECRET_SAUCE, NUGGET_STAND, canRevealSauce, buySecretSauce, nuggetStandCost, buyNuggetStand, restaurantCapacity, applyRestaurantGain,
+  RESTAURANT_BUILDINGS, DISTRIBUTION_CENTER, restaurantBuildingCost, buyRestaurantBuilding, canRevealDistribution,
+  SECRET_SAUCE, NUGGET_STAND, canRevealSauce, buySecretSauce, nuggetStandCost, buyNuggetStand, restaurantCapacity, restaurantRates, applyRestaurantGain,
   createDefaultProducers,
   createDefaultNuggetUpgrades,
   createInitialState,
@@ -82,10 +83,9 @@ function renderRestaurants() {
   sauceButton.title = `${formatRawNumber(SECRET_SAUCE.cost, 0)} nuggets`;
   document.getElementById("restaurant-section").classList.toggle("hidden", !state.secretSauce);
   if (!state.secretSauce) return;
-  const capacity = restaurantCapacity(state);
-  const sold = Math.min(capacity, state.nuggets + actualNps(state, producers, nuggetUpgrades));
+  const {capacity, sold, revenue} = restaurantRates(state, actualNps(state, producers, nuggetUpgrades));
   document.getElementById("dollars").textContent = "$" + formatNumber(state.dollars);
-  document.getElementById("dps").textContent = "$" + formatProducerRate(sold * NUGGET_STAND.dollarsPerNugget);
+  document.getElementById("dps").textContent = "$" + formatProducerRate(revenue);
   document.getElementById("restaurant-nps").textContent = formatProducerRate(sold);
   document.getElementById("restaurant-warning").hidden = sold >= capacity - 1e-9;
   document.getElementById("stand-title").textContent = "Nugget Stand (" + state.nuggetStands + ")";
@@ -95,6 +95,44 @@ function renderRestaurants() {
   buy.disabled = state.nuggets < cost || !Number.isFinite(cost);
   buy.setAttribute("aria-label", `Buy Nugget Stand for ${formatRawNumber(cost, 0)} nuggets`);
   buy.title = `${formatRawNumber(cost, 0)} nuggets`;
+  for (const item of RESTAURANT_BUILDINGS) {
+    document.getElementById(item.id + "-title").textContent = item.name + " (" + state[item.field] + ")";
+    const button = document.getElementById("buy-" + item.id);
+    const price = restaurantBuildingCost(state, item);
+    button.textContent = "Buy for $" + formatNumber(price);
+    button.disabled = !Number.isFinite(price) || state.dollars < price;
+    button.setAttribute("aria-label", "Buy " + item.name + " for $" + formatRawNumber(price, 0));
+    button.title = "$" + formatRawNumber(price, 0);
+  }
+  document.getElementById("distribution-card").hidden = !canRevealDistribution(state);
+  const visuals = document.getElementById("restaurant-visuals");
+  const signature = [state.nuggetStands, state.chickenTrucks, state.driveThrus, state.restaurantsPaused, state.standPaused, state.truckPaused, state.drivePaused].join(":");
+  if (visuals.dataset.signature !== signature) {
+    visuals.dataset.signature = signature;
+    visuals.innerHTML = [
+      ["Nugget Stands", "stand", state.nuggetStands],
+      ["Chicken Trucks", "truck", state.chickenTrucks],
+      ["Drive-Thrus", "drive", state.driveThrus]
+    ].filter(entry => entry[2] > 0).map(([name, id, count]) =>
+      '<div class="restaurant-building ' + id + (state[id + "Paused"] ? ' building-paused' : '') + '"><strong>' + name + ' · ' + formatNumber(count) + '</strong><div class="restaurant-lots" aria-hidden="true">' +
+      Array.from({length: Math.min(count, 4)}, () => '<span class="roadside-' + id + '">' + (id === "drive" ? '🏪<b class="nugget-sign">🍗</b>' : id === "truck" ? '🚚' : '🛖') + '</span>').join("") + '</div></div>'
+    ).join("");
+    visuals.hidden = !visuals.innerHTML;
+    visuals.classList.toggle("restaurants-paused", state.restaurantsPaused);
+  }
+  for (const item of [{id:"stand", name:"Nugget Stand", field:"nuggetStands"}, ...RESTAURANT_BUILDINGS]) {
+    const button = document.getElementById("pause-" + item.id);
+    const paused = state[item.id + "Paused"];
+    button.hidden = state[item.field] === 0;
+    button.disabled = state.restaurantsPaused;
+    button.textContent = paused ? "▶" : "⏸";
+    button.setAttribute("aria-label", (paused ? "Resume " : "Pause ") + item.name);
+    button.title = state.restaurantsPaused ? "Resume restaurants to change individual settings" : (paused ? "Resume sales" : "Pause sales");
+  }
+  const scene = document.querySelector(".restaurant-scene");
+  scene.classList.toggle("selling", sold > 0);
+  scene.style.setProperty("--traffic-duration", (Math.max(2, 10 - 2 * Math.log10(1 + sold))) + "s");
+  document.getElementById("restaurant-scene-state").textContent = state.restaurantsPaused ? "Restaurants paused." : capacity === 0 ? "A roadside opportunity awaits." : sold === 0 ? "Waiting for nuggets." : sold < capacity - 1e-9 ? "Limited service — low nugget supply." : "Open for business!";
   const toggle = document.getElementById("restaurant-toggle");
   toggle.textContent = state.restaurantsPaused ? "Resume restaurants" : "Pause restaurants";
   toggle.classList.toggle("factory-paused", state.restaurantsPaused);
@@ -105,7 +143,7 @@ function renderLifetimeStats() {
   for (const item of lifetimePanel.querySelectorAll('.restaurant-lifetime')) item.hidden = !state.secretSauce;
   document.getElementById('lifetime-dollars').textContent = '$' + formatNumber(state.lifetimeDollars);
   document.getElementById('lifetime-sold').textContent = formatNumber(state.nuggetsSold);
-  document.getElementById('lifetime-stands').textContent = formatNumber(state.nuggetStands);
+  document.getElementById('lifetime-stands').textContent = formatNumber(state.nuggetStands + state.chickenTrucks + state.driveThrus);
   for (const [key, value] of Object.entries(lifetimeStatistics(state, producers))) {
     const text = formatNumber(value);
     if (lifetimeFields[key].textContent !== text) lifetimeFields[key].textContent = text;
@@ -343,8 +381,36 @@ function getNuggetStoreSignature() {
   return parts.join("|");
 }
 
+function renderResourceBar() {
+  const unlocked = isNuggetSectionUnlocked(producers);
+  const produced = actualNps(state, producers, nuggetUpgrades);
+  const {sold, revenue} = restaurantRates(state, produced);
+  const eggNet = totalEps(producers) - produced * passiveEggCost();
+  const nuggetNet = produced - sold;
+  const signed = n => (n > 0 ? "+" : n < 0 ? "−" : "") + formatProducerRate(Math.abs(n));
+  const set = (id, value, raw) => {
+    const el = document.getElementById(id);
+    if (el.textContent !== value) el.textContent = value;
+    if (raw !== undefined) el.title = formatRawNumber(raw, 2);
+  };
+  document.querySelector("[data-phase='nugget-section']").hidden = !unlocked;
+  document.querySelector("[data-phase='restaurant-section']").hidden = !state.secretSauce;
+  set("bar-eggs", formatNumber(state.eggs), state.eggs);
+  set("bar-egg-rate", signed(eggNet) + "/s", eggNet);
+  set("bar-nuggets", formatNumber(state.nuggets), state.nuggets);
+  set("bar-nugget-rate", signed(nuggetNet) + "/s", nuggetNet);
+  set("bar-money", "$" + formatNumber(state.dollars), state.dollars);
+  set("bar-money-rate", "+$" + formatProducerRate(revenue) + "/s", revenue);
+  document.getElementById("egg-net-stat").hidden = !(unlocked && totalNps(nuggetUpgrades, state.factoryPaused) > 0);
+  set("egg-net", signed(eggNet), eggNet);
+  document.getElementById("nugget-flow").hidden = !state.secretSauce;
+  set("nugget-out", formatProducerRate(sold), sold);
+  set("nugget-net", signed(nuggetNet), nuggetNet);
+}
+
 function renderStats() {
   renderRestaurants();
+  renderResourceBar();
   renderLifetimeStats();
   const eggsText = formatNumber(state.eggs);
   eggsEl.textContent = eggsText;
@@ -657,40 +723,16 @@ function render() {
   queueNuggetBarPositionUpdate();
 }
 
-function updateNuggetBarPosition() {
-  if (!state.nuggetUnlocked) return;
-
-  const sectionRect = nuggetSectionEl.getBoundingClientRect();
-  const eggBarHeight = eggStatusEl.getBoundingClientRect().height;
-  const nuggetHeadHeight = nuggetHeadEl ? nuggetHeadEl.getBoundingClientRect().height : 0;
-  const topOffset = Math.round(eggBarHeight + 20);
-  const naturalBarTop = sectionRect.top + nuggetHeadHeight + 12;
-
-  nuggetStatusEl.style.setProperty("--nugget-float-left", `${Math.round(sectionRect.left)}px`);
-  nuggetStatusEl.style.setProperty("--nugget-float-width", `${Math.round(sectionRect.width)}px`);
-  nuggetStatusEl.style.setProperty("--nugget-float-top", `${topOffset}px`);
-
-  const barHeight = nuggetStatusEl.getBoundingClientRect().height;
-  const bottomOffset = 10;
-  const bottomDockTop = window.innerHeight - barHeight - bottomOffset;
-  const shouldFloatTop = naturalBarTop <= topOffset;
-  const shouldFloatBottom = naturalBarTop > bottomDockTop;
-  const hasNuggetProgress = state.totalNuggets > 1;
-
-  nuggetStatusEl.classList.toggle("is-floating-top", shouldFloatTop);
-  nuggetStatusEl.classList.toggle(
-    "is-floating-bottom",
-    !shouldFloatTop && shouldFloatBottom && hasNuggetProgress
-  );
-  nuggetSectionEl.classList.toggle("has-floating-nugget-top", shouldFloatTop);
+function updateResourceBarOffset() {
+  const bar = document.getElementById("resource-bar");
+  document.documentElement.style.setProperty("--resource-offset", Math.ceil(bar.getBoundingClientRect().height + 16) + "px");
 }
-
 function queueNuggetBarPositionUpdate() {
   if (nuggetBarRafPending) return;
   nuggetBarRafPending = true;
   requestAnimationFrame(() => {
     nuggetBarRafPending = false;
-    updateNuggetBarPosition();
+    updateResourceBarOffset();
   });
 }
 
@@ -910,6 +952,30 @@ document.getElementById("buy-stand").addEventListener("click", () => {
   advanceProduction(Date.now());
   if (buyNuggetStand(state)) { render(); save(); }
 });
+for (const item of RESTAURANT_BUILDINGS) {
+  document.getElementById("buy-" + item.id).addEventListener("click", () => {
+    advanceProduction(Date.now());
+    if (buyRestaurantBuilding(state, item.id)) { render(); save(); }
+  });
+}
+for (const id of ["stand", "truck", "drive"]) {
+  document.getElementById("pause-" + id).addEventListener("click", () => {
+    if (!state.secretSauce || state.restaurantsPaused) return;
+    advanceProduction(Date.now());
+    state[id + "Paused"] = !state[id + "Paused"];
+    render();
+    save();
+  });
+}
+for (const button of document.querySelectorAll("#resource-bar [data-phase]")) {
+  button.addEventListener("click", () => {
+    const target = document.getElementById(button.dataset.phase);
+    if (!button.hidden && target) {
+      updateResourceBarOffset();
+      target.scrollIntoView({block:"start", behavior:"instant"});
+    }
+  });
+}
 document.getElementById("restaurant-toggle").addEventListener("click", () => {
   if (!state.secretSauce) return;
   advanceProduction(Date.now());

@@ -20,7 +20,12 @@
       </header>
 
       <p id="save-warning" role="status" hidden>Unable to access your saved game. Progress may not persist.</p>
-      <section class="status" aria-live="polite">
+      <nav id="resource-bar" class="resource-bar" aria-label="Resources and phase navigation">
+        <button class="resource-egg" data-phase="farm" type="button"><span>🥚 Eggs</span><strong id="bar-eggs">0</strong><small id="bar-egg-rate">0/s</small></button>
+        <button class="resource-nugget" data-phase="nugget-section" type="button" hidden><span>🍗 Nuggets</span><strong id="bar-nuggets">0</strong><small id="bar-nugget-rate">0/s</small></button>
+        <button class="resource-money" data-phase="restaurant-section" type="button" hidden><span>💵 Money</span><strong id="bar-money">$0</strong><small id="bar-money-rate">$0/s</small></button>
+      </nav>
+      <section id="farm" class="status">
         <div class="stat">
           <span class="label">Eggs</span>
           <strong id="eggs">0</strong>
@@ -33,6 +38,7 @@
           <span class="label">Eggs Spent / sec</span>
           <strong id="egg-spend">0</strong>
         </div>
+        <div class="stat" id="egg-net-stat" hidden><span class="label">Net eggs / sec</span><strong id="egg-net">0</strong></div>
       </section>
 
       <section class="play-area">
@@ -77,6 +83,10 @@
           </div>
         </section>
 
+        <section class="nugget-status" id="nugget-flow" hidden>
+          <div class="stat stat-nugget"><span class="label">Nuggets sold / sec</span><strong id="nugget-out">0</strong></div>
+          <div class="stat stat-nugget"><span class="label">Net nuggets / sec</span><strong id="nugget-net">0</strong></div>
+        </section>
         <p id="fuel-warning" role="status" hidden>Not enough eggs to run the factory at full capacity.</p>
         <section class="nugget-play">
           <div class="forge-scene">
@@ -103,7 +113,7 @@
           </div>
         </section>
       </section>
-      <section id="restaurant-section" class="nugget-section hidden" aria-live="polite">
+      <section id="restaurant-section" class="nugget-section hidden">
         <header class="nugget-head">
           <h2>Maurice's Restaurants</h2>
           <p>Maurice has perfected his secret sauce. Unfortunately, he now has more nuggets than he can eat. Perhaps someone would pay for them?</p>
@@ -116,7 +126,17 @@
         <p id="restaurant-warning" role="status" hidden>Not enough nuggets to serve customers at full capacity.</p>
         <section class="nugget-store">
           <div class="factory-controls"><h3>Restaurants</h3><button id="restaurant-toggle" class="factory-toggle" type="button">Pause restaurants</button></div>
-          <ul id="restaurant-store-list"><li class="nugget-item"><div><h4 id="stand-title">Nugget Stand (0)</h4><p>A humble roadside stand. Sells 10 nuggets/sec for $1 each.</p></div><div class="nugget-controls"><span class="nugget-pause-slot" aria-hidden="true"></span><button id="buy-stand" class="nugget-buy" type="button"></button></div></li></ul>
+          <div class="restaurant-scene" aria-label="Roadside restaurant empire">
+            <div class="restaurant-sun" aria-hidden="true"></div>
+            <div id="restaurant-visuals" class="restaurant-visuals" aria-label="Owned restaurants"></div>
+            <div class="restaurant-road" aria-hidden="true"><span class="restaurant-car">🚗</span><span class="restaurant-car second">🚙</span></div>
+            <p id="restaurant-scene-state" class="restaurant-scene-state">A roadside opportunity awaits.</p>
+          </div>
+          <ul id="restaurant-store-list"><li class="nugget-item"><div><h4 id="stand-title">Nugget Stand (0)</h4><p>A humble roadside stand. Sells 10 nuggets/sec for $1 each.</p></div><div class="nugget-controls"><button id="pause-stand" class="nugget-pause" type="button" hidden></button><button id="buy-stand" class="nugget-buy" type="button"></button></div></li>
+            <li class="nugget-item"><div><h4 id="truck-title">Chicken Truck (0)</h4><p>Taking the nuggets to the people. Sells 50 nuggets/sec for $1.50 each.</p></div><div class="nugget-controls"><button id="pause-truck" class="nugget-pause" type="button" hidden></button><button id="buy-truck" class="nugget-buy" type="button"></button></div></li>
+            <li class="nugget-item"><div><h4 id="drive-title">Maurice-fil-A Drive-Thru (0)</h4><p>Industrial-scale hospitality. Sells 300 nuggets/sec for $2 each.</p></div><div class="nugget-controls"><button id="pause-drive" class="nugget-pause" type="button" hidden></button><button id="buy-drive" class="nugget-buy" type="button"></button></div></li>
+            <li id="distribution-card" class="nugget-item" hidden><div><h4>Distribution Center</h4><p>Maurice has conquered the drive-thru. Now he's wondering how to get his nuggets across the country...</p></div><strong class="restaurant-coming-soon">Coming soon — Maurice's Trucking</strong></li>
+          </ul>
         </section>
       </section>
       <details id="lifetime-stats" class="lifetime-stats">
@@ -125,12 +145,12 @@
           <div><dt>Eggs collected</dt><dd id="lifetime-eggs">0</dd></div>
           <div><dt>Chicken clicks</dt><dd id="lifetime-chicken-clicks">0</dd></div>
           <div><dt>Egg producers purchased</dt><dd id="lifetime-producers">0</dd></div>
-          <div class="restaurant-lifetime" hidden><dt>Money earned</dt><dd id="lifetime-dollars">0</dd></div>
-          <div class="restaurant-lifetime" hidden><dt>Nuggets sold</dt><dd id="lifetime-sold">0</dd></div>
-          <div class="restaurant-lifetime" hidden><dt>Restaurants purchased</dt><dd id="lifetime-stands">0</dd></div>
           <div class="nugget-lifetime" hidden><dt>Nuggets produced</dt><dd id="lifetime-nuggets">0</dd></div>
           <div class="nugget-lifetime" hidden><dt>Flame clicks</dt><dd id="lifetime-flame-clicks">0</dd></div>
           <div class="nugget-lifetime" hidden><dt>Nugget upgrades purchased</dt><dd id="lifetime-upgrades">0</dd></div>
+          <div class="restaurant-lifetime" hidden><dt>Money earned</dt><dd id="lifetime-dollars">0</dd></div>
+          <div class="restaurant-lifetime" hidden><dt>Nuggets sold</dt><dd id="lifetime-sold">0</dd></div>
+          <div class="restaurant-lifetime" hidden><dt>Restaurants purchased</dt><dd id="lifetime-stands">0</dd></div>
         </dl>
       </details>
     </main>
