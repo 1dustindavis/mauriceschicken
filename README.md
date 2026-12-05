@@ -186,3 +186,66 @@ sessions, any-phase purchases in 86/109, with maximum gaps of 6h and 3h.
 Hourly limited has a 22h restaurant purchase drought before the teaser,
 but some purchase in every restaurant-phase session. Neither statistic
 measures fun or actual player engagement. No live balance changes.
+
+
+### Economy report, offline caps and meaningful upgrades
+
+Run `node scripts/economy-progression.js --offline-sensitivity` (or add
+`--json`) to compare caps of 8, 12, 16 and 24 hours. All use payback,
+240 egg clicks/day and a 25% reserve. The current live cap is unchanged.
+
+| Cap | Twice daily teaser h | Four daily | Hourly |
+| --- | ---: | ---: | ---: |
+| 8h | 288 | 174 | 137 |
+| 12h | 204 | 174 | 137 |
+| 16h | 204 | 174 | 137 |
+| 24h | 204 | 174 | 137 |
+
+Regularly spaced sessions cannot distinguish caps longer than their
+interval. Irregular schedules and missed days remain unmodeled.
+
+Each purchase records the before/after sustainable rate in its own
+phase: gross egg output, fuel-limited nugget output, or supply-limited
+restaurant revenue without inventory buffers. A purchase is meaningful
+if it starts positive production, raises that rate by at least 1%
+(configurable via meaningfulFraction), or unlocks Secret Sauce.
+This is an illustrative proxy, not an engagement measurement. It does
+not measure cross-phase effects of a single purchase or affordability
+of purchases that the policy did not select.
+
+CI publishes an informational comparison.md and comparison.json artifact
+and job summary using the same current simulation harness against base
+and head production core/persistence. No numeric pacing threshold is a
+required check. Locally use `node scripts/economy-report.js BASE_WORKTREE OUTPUT_DIR`.
+Future changes to the core API must remain compatible with the comparison
+harness or update its adapter; incompatible reports fail explicitly.
+
+Provisional four-daily payback targets from a fresh save: Maurice 4–12h,
+automated factory within 24h, Secret Sauce 48–72h, truck 72–96h,
+drive-thru 96–120h, Distribution Center 168–240h. First automated egg
+production should take under one minute in real play; batched clicks
+cannot validate this target. Treat all targets as hypotheses.
+
+### Simulate an existing save (developer workflow)
+
+In the browser developer console, export the local save to a local file:
+
+```js
+const raw = localStorage.getItem("chicken_clicker_save_v1");
+if (!raw) throw new Error("No saved game");
+const url = URL.createObjectURL(new Blob([raw], {type:"application/json"}));
+const a = document.createElement("a");
+a.href = url;
+a.download = "chicken-save.json";
+a.click();
+setTimeout(() => URL.revokeObjectURL(url), 1000);
+```
+
+Run `node scripts/economy-progression.js --save chicken-save.json` for
+a 30-day active-policy projection in JSON. The simulator validates the
+snapshot via the existing persistence loader without applying offline
+time between the save timestamp and the simulation start. Already
+achieved milestones are marked at zero; remaining milestones measure
+time from the snapshot, not from original game creation. The save
+file is read-only; do not commit actual player saves. Pause settings
+are retained; a paused phase may stall under the scripted policy.
