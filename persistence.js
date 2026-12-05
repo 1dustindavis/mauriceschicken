@@ -7,8 +7,8 @@
 })(globalThis, function (core) {
   const SAVE_KEY = "chicken_clicker_save_v1";
   const fields = ["eggs", "lifetimeEggs", "eggsPerClick", "totalClicks",
-    "nuggets", "totalNuggets", "totalFlameClicks", "totalNuggetUpgradesPurchased"];
-  const counts = new Set(["eggsPerClick", "totalClicks", "totalFlameClicks", "totalNuggetUpgradesPurchased"]);
+    "nuggets", "totalNuggets", "totalFlameClicks", "totalNuggetUpgradesPurchased", "dollars", "lifetimeDollars", "nuggetsSold", "nuggetStands"];
+  const counts = new Set(["eggsPerClick", "totalClicks", "totalFlameClicks", "totalNuggetUpgradesPurchased", "nuggetStands"]);
 
   function number(value, integer = false) {
     if (typeof value !== "number" || !Number.isFinite(value) || value < 0 ||
@@ -52,6 +52,13 @@
       if (typeof data.factoryPaused !== "boolean") throw new Error("Invalid factory pause flag");
       state.factoryPaused = data.factoryPaused;
     }
+    for (const field of ["secretSauce", "restaurantsPaused"]) {
+      if (data[field] !== undefined) {
+        if (typeof data[field] !== "boolean") throw new Error("Invalid restaurant flag");
+        state[field] = data[field];
+      }
+    }
+    if (!state.secretSauce && (state.nuggetStands || state.dollars || state.lifetimeDollars || state.nuggetsSold)) throw new Error("Invalid locked restaurant state");
     if (state.eggsPerClick === 0) throw new Error("Invalid click yield");
     restoreItems(data.producers, producers);
     restoreItems(data.nuggetUpgrades, upgrades, true);
@@ -61,6 +68,7 @@
       const elapsed = Math.min(Math.max(0, now - saved) / 1000, 8 * 60 * 60);
       core.applyPassiveGain(state, producers, elapsed);
       core.applyNuggetPassiveGain(state, producers, upgrades, elapsed);
+      core.applyRestaurantGain(state, elapsed);
     }
     for (const field of fields) number(state[field], counts.has(field));
     return { state, producers, upgrades };
@@ -91,6 +99,8 @@
       try {
         const payload = Object.fromEntries(fields.map(field => [field, state[field]]));
         payload.factoryPaused = state.factoryPaused;
+        payload.secretSauce = state.secretSauce;
+        payload.restaurantsPaused = state.restaurantsPaused;
         payload.lastSaved = now();
         payload.producers = producers.map(({ id, owned }) => ({ id, owned }));
         payload.nuggetUpgrades = upgrades.map(({ id, owned, paused }) => ({ id, owned, paused }));
