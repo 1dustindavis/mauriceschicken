@@ -52,7 +52,7 @@
       if (typeof data.factoryPaused !== "boolean") throw new Error("Invalid factory pause flag");
       state.factoryPaused = data.factoryPaused;
     }
-    for (const field of ["secretSauce", "restaurantsPaused"]) {
+    for (const field of ["secretSauce", "restaurantsPaused", "standPaused", "truckPaused", "drivePaused"]) {
       if (data[field] !== undefined) {
         if (typeof data[field] !== "boolean") throw new Error("Invalid restaurant flag");
         state[field] = data[field];
@@ -101,6 +101,7 @@
         payload.factoryPaused = state.factoryPaused;
         payload.secretSauce = state.secretSauce;
         payload.restaurantsPaused = state.restaurantsPaused;
+        for (const flag of ["standPaused", "truckPaused", "drivePaused"]) payload[flag] = state[flag];
         payload.lastSaved = now();
         payload.producers = producers.map(({ id, owned }) => ({ id, owned }));
         payload.nuggetUpgrades = upgrades.map(({ id, owned, paused }) => ({ id, owned, paused }));
