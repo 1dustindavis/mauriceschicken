@@ -275,7 +275,12 @@ async function reset(p,accept) {
     for (const mobile of [false, true]) {
       const viewport = mobile ? 'mobile' : 'desktop';
       await scenario(viewport+' full restaurant expansion and distribution', async p=>{
+        assert.equal(await hidden(p,'#distribution-card'),true);
         assert.equal(await p.locator('#distribution-card').isVisible(),false);
+        assert.equal(await p.locator('#distribution-card').evaluate(el=>getComputedStyle(el).display),'none');
+        assert.equal(await p.locator('#resource-bar').evaluate(el=>getComputedStyle(el).position),'sticky');
+        assert.equal(await p.locator('.restaurant-scene').evaluate(el=>getComputedStyle(el).position),'relative');
+        assert.match(await p.locator('#restaurant-section').evaluate(el=>getComputedStyle(el).backgroundImage),/rgb\(255, 247, 238\)/);
         await p.locator('#buy-truck').click();
         await p.locator('#buy-drive').click();
         assert.equal(await value(p,'state.chickenTrucks'),1);
@@ -285,6 +290,8 @@ async function reset(p,accept) {
         await p.locator('[data-phase="farm"]').click();
         await p.locator('[data-phase="restaurant-section"]').click();
         assert.equal(await p.locator('#resource-bar').isVisible(),true);
+        await p.waitForFunction(()=>document.getElementById('resource-bar').getBoundingClientRect().top >= 0 && document.getElementById('resource-bar').getBoundingClientRect().top <= 9);
+        await screenshot(p,viewport+'-unified-resource-bar');
         await p.locator('#restaurant-toggle').click();
         await p.locator('#pause-truck').click();
         assert.equal(await value(p,'state.truckPaused'),true);
