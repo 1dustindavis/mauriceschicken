@@ -1,5 +1,7 @@
 const core = require("../game-core.js");
 const { createEconomy } = require("./economy-sim.js");
+// Older baseline checkouts predate the exported cap; their production cap was 8h.
+const { OFFLINE_CAP_HOURS = 8 } = require("../persistence.js");
 
 const strategies = {
   casual: { sessions: 2, clicks: 100, reserve: 0.5, capOffline: true },
@@ -29,7 +31,7 @@ function simulate(strategy, variant = {}, days = 14, savedRaw = null) {
   const decision = strategy.decision ?? "payback";
   if (!["payback", "highestOutput", "limited"].includes(decision)) throw new RangeError("Invalid decision policy");
   if (strategy.standLimit !== undefined && (!Number.isInteger(strategy.standLimit) || strategy.standLimit < 1)) throw new RangeError("Invalid stand limit");
-  const capHours = strategy.offlineCapHours ?? (strategy.capOffline ? 8 : Infinity);
+  const capHours = strategy.offlineCapHours ?? (strategy.capOffline ? OFFLINE_CAP_HOURS : Infinity);
   if (strategy.offlineCapHours !== undefined && (!Number.isFinite(capHours) || capHours <= 0 || capHours > 24)) throw new RangeError("Invalid offline cap");
   const meaningfulFraction = strategy.meaningfulFraction ?? .01;
   if (!Number.isFinite(meaningfulFraction) || meaningfulFraction < 0 || meaningfulFraction > 1) throw new RangeError("Invalid meaningful fraction");
