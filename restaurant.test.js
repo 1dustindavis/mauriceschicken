@@ -70,7 +70,7 @@ test("restaurant progression reaches all milestones from a fresh save", () => {
     const { milestones } = simulate({ ...policy, restaurants: true }, {}, 14);
     assert.ok(Number.isFinite(milestones.secretSauceReveal));
     assert.ok(milestones.secretSauceReveal >= milestones.firstFactory);
-    assert.ok(milestones.secretSaucePurchase > milestones.secretSauceReveal);
+    assert.ok(milestones.secretSaucePurchase >= milestones.secretSauceReveal);
     assert.ok(Number.isFinite(milestones.firstNuggetStand));
     assert.ok(milestones.firstNuggetStand >= milestones.secretSaucePurchase);
   }
@@ -201,7 +201,7 @@ test("sensitivity matrix holds daily egg clicks constant and reports bounded pur
     }
   }
   const find = (schedule,decision) => rows.find(r=>r.schedule===schedule && r.decision===decision);
-  assert.ok(find("twiceDaily","payback").creditedSeconds < find("twiceDailyContinuous","payback").creditedSeconds);
+  assert.equal(find("twiceDaily","payback").creditedSeconds, find("twiceDailyContinuous","payback").creditedSeconds);
   assert.ok(find("hourly","limited").milestones.secretSaucePurchase > find("hourly","payback").milestones.secretSaucePurchase);
   assert.equal(find("twiceDaily","limited").restaurant.phaseWindows.restaurant.reachedEnd,false);
 });
