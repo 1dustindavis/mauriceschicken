@@ -173,3 +173,41 @@ test("restaurant diagnostics track milestone inventory, purchases and credited t
     assert.ok(d.secondsSinceLastPurchase >= 0);
   }
 });
+
+
+test("sensitivity matrix holds daily egg clicks constant and reports bounded purchase windows", () => {
+  const { restaurantSensitivity } = require("./scripts/economy-progression.js");
+  const rows = restaurantSensitivity(30);
+  assert.equal(rows.length,12);
+  for (const row of rows) {
+    assert.equal(row.policy.sessions * row.policy.clicks,240);
+    assert.equal(row.policy.reserve,.25);
+    const d = row.restaurant;
+    for (const [key,w] of Object.entries(d.phaseWindows)) {
+      if (!w) continue;
+      assert.ok(w.purchaseSessions <= w.sessions,key);
+      assert.equal(w.purchaseSessions+w.noPurchaseSessions,w.sessions,key);
+      assert.ok(w.purchaseCount >= w.purchaseSessions,key);
+      assert.ok(w.longestDroughtSeconds <= w.elapsedSeconds,key);
+      assert.ok(w.trailingDroughtSeconds <= w.longestDroughtSeconds,key);
+      assert.ok(w.creditedSeconds <= w.elapsedSeconds,key);
+    }
+    if (row.milestones.secretSaucePurchase !== undefined) {
+      const w = d.phaseWindows.restaurant;
+      const end = row.milestones.distributionReveal ?? 30*86400;
+      const events = d.purchaseEvents.filter(e=>e.phase==="restaurant" && e.elapsedSeconds>=row.milestones.secretSaucePurchase && e.elapsedSeconds<end);
+      assert.equal(w.purchaseCount,events.length);
+      assert.equal(w.reachedEnd,row.milestones.distributionReveal!==undefined);
+    }
+  }
+  const find = (schedule,decision) => rows.find(r=>r.schedule===schedule && r.decision===decision);
+  assert.ok(find("twiceDaily","payback").creditedSeconds < find("twiceDailyContinuous","payback").creditedSeconds);
+  assert.ok(find("hourly","limited").milestones.secretSaucePurchase > find("hourly","payback").milestones.secretSaucePurchase);
+  assert.equal(find("twiceDaily","limited").restaurant.phaseWindows.restaurant.reachedEnd,false);
+});
+
+test("invalid restaurant decision and stand limit are rejected", () => {
+  const { strategies, simulate } = require("./scripts/economy-progression.js");
+  assert.throws(()=>simulate({...strategies.active,decision:"unknown"}),RangeError);
+  assert.throws(()=>simulate({...strategies.active,standLimit:0}),RangeError);
+});
