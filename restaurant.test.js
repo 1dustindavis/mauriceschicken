@@ -134,3 +134,42 @@ test("individual restaurant pauses affect capacity and proportional revenue", ()
   assert.equal(core.applyRestaurantGain(s,1),610);
   assert.equal(s.nuggets,690);
 });
+
+
+test("mixed offline restaurant revenue respects individual pauses and eight-hour cap", () => {
+  let raw = null, now = 100000;
+  const storage = { getItem: () => raw, setItem: (_,v) => { raw = v; }, removeItem: () => { raw = null; } };
+  const setup = () => {
+    const state = core.createInitialState(), producers = core.createDefaultProducers(), upgrades = core.createDefaultNuggetUpgrades();
+    return { state, persistence: createPersistence({getStorage: () => storage,state,producers,upgrades,now: () => now}) };
+  };
+  const a = setup();
+  assert.equal(a.persistence.load(), true);
+  Object.assign(a.state,{secretSauce:true,nuggetStands:1,chickenTrucks:1,driveThrus:1,truckPaused:true,nuggets:10000000});
+  assert.equal(a.persistence.save(), true);
+  now += 12 * 3600 * 1000;
+  const b = setup();
+  assert.equal(b.persistence.load(), true);
+  assert.equal(b.state.truckPaused,true);
+  assert.equal(b.state.nuggetsSold,310 * 8 * 3600);
+  assert.equal(b.state.dollars,610 * 8 * 3600);
+  assert.equal(b.state.nuggets,10000000 - b.state.nuggetsSold);
+  assert.equal(b.state.lifetimeDollars,b.state.dollars);
+});
+
+test("restaurant diagnostics track milestone inventory, purchases and credited time", () => {
+  const { strategies, simulate } = require("./scripts/economy-progression.js");
+  for (const policy of Object.values(strategies)) {
+    const result = simulate({...policy,restaurants:true,fullRestaurants:true},{},14);
+    const d = result.restaurant, end = d.daily.at(-1);
+    assert.equal(d.daily.length,14);
+    assert.ok(d.purchases.length > 20);
+    assert.ok(d.milestoneSnapshots.distributionReveal.lifetimeDollars >= core.DISTRIBUTION_CENTER.revealAt);
+    assert.equal(d.milestoneSnapshots.distributionReveal.elapsedHours,result.milestones.distributionReveal/3600);
+    assert.equal(end.stands+end.trucks+end.driveThrus,d.purchases.length);
+    assert.ok(d.starvedSeconds <= d.operatingSeconds && d.operatingSeconds <= d.creditedSeconds);
+    assert.ok(d.creditedSeconds <= result.creditedSeconds);
+    assert.ok(d.longestPurchaseGapSeconds >= 0);
+    assert.ok(d.secondsSinceLastPurchase >= 0);
+  }
+});
