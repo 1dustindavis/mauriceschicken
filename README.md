@@ -121,8 +121,9 @@ unlock requirements, production rates and save schema are unchanged.
 
 Run `node scripts/economy-progression.js --restaurants` (optionally `--json`)
 to simulate the complete restaurant phase. The policy reinvests in factory
-supply and sales capacity (up to 20 stands, then dollar-funded buildings by
-marginal cost per dollar/s). It avoids buying sales capacity above sustainable
+supply and sales capacity (stands first, then dollar-funded buildings by
+marginal cost per dollar/s). Stand ownership is uncapped by default; the
+optional strategy.standLimit permits comparison with the old capped policy. It avoids buying sales capacity above sustainable
 factory throughput. Session-boundary observations are not player forecasts.
 
 Chicken Truck starts at $750,000 / 50 nuggets per second at $1.50 each;
@@ -132,10 +133,119 @@ proportionally across enabled capacity. Distribution Center is a hidden
 coming-soon teaser at $2B lifetime revenue with at least one Drive-Thru. It has no price, purchase
 action, ownership state or production effect. Trucking is not implemented.
 
-30-day scripted playthroughs (elapsed hours from fresh save; preliminary):
+14-day scripted playthroughs with uncapped stands (elapsed hours from fresh save; preliminary):
 
 | Policy | Secret Sauce purchase | First truck | First drive-thru | Distribution teaser |
 | --- | ---: | ---: | ---: | ---: |
-| Casual | 96 | 120 | 132 | 264 |
-| Active | 20 | 24 | 51 | 133 |
-| Aggressive | 20 | 24 | 51 | 133 |
+| Casual | 96 | 120 | 132 | 252 |
+| Active | 20 | 24 | 47 | 128 |
+| Aggressive | 20 | 24 | 47 | 129 |
+
+
+The JSON output now includes restaurant milestone snapshots, daily balances,
+ownership, sustainable factory output, estimated sales/revenue rates, every
+restaurant purchase with elapsed time and cost, credited operating time,
+starvation, longest gap between restaurant purchases, and time since the
+last restaurant purchase. Purchase gaps include offline time and may include
+other phase purchases; they are not measures of engagement. Snapshot rates
+use a one-second supply estimate, and milestone times are session-boundary
+observations, not exact event times. Casual play continues to credit at most
+eight hours per session, unlike continuous active/aggressive play. No live
+economy constants are changed by these diagnostics.
+
+
+### Restaurant sensitivity and purchase cadence
+
+Run `node scripts/economy-progression.js --restaurant-sensitivity` (add
+`--json` for full diagnostics). The 30-day matrix holds the daily egg-click
+budget at 240 and the reserve at 25%, varying four schedules and three
+purchase policies independently. Bootstrap flame attempts still depend on
+session cadence. Payback buys by marginal cost/output; highestOutput buys
+the highest-output affordable eligible tier; limited buys at most one
+producer, factory, additional stand and dollar-funded restaurant per
+session (bootstrap stand and unlock purchases are separate). All policies
+retain the sustainable supply constraint. Continuous twice-daily is a
+counterfactual without the offline cap, not a second real offline schedule.
+
+| Schedule | Payback teaser h | Highest-output teaser h | Limited teaser h |
+| --- | ---: | ---: | ---: |
+| Twice daily, capped | 288 | 300 | >720 |
+| Four daily, capped | 174 | 192 | 606 |
+| Hourly, capped | 137 | 138 | 208 |
+| Twice daily, continuous | 204 | 228 | >720 |
+
+Purchase windows use half-open elapsed intervals [start,end), ending at
+the next unlock or the simulation horizon if unreached. Boundary purchases
+belong to the next phase; a zero-duration phase has no sessions. The
+restaurant-only and all-phase purchase metrics are separate. Longest
+drought includes initial and trailing gaps; purchase sessions count
+distinct visit timestamps, not individual purchases. The reachedEnd flag
+distinguishes a completed phase from a right-censored observation.
+For hourly payback, restaurant purchases occur in 56/109 restaurant-phase
+sessions, any-phase purchases in 86/109, with maximum gaps of 6h and 3h.
+Hourly limited has a 22h restaurant purchase drought before the teaser,
+but some purchase in every restaurant-phase session. Neither statistic
+measures fun or actual player engagement. No live balance changes.
+
+
+### Economy report, offline caps and meaningful upgrades
+
+Run `node scripts/economy-progression.js --offline-sensitivity` (or add
+`--json`) to compare caps of 8, 12, 16 and 24 hours. All use payback,
+240 egg clicks/day and a 25% reserve. The current live cap is unchanged.
+
+| Cap | Twice daily teaser h | Four daily | Hourly |
+| --- | ---: | ---: | ---: |
+| 8h | 288 | 174 | 137 |
+| 12h | 204 | 174 | 137 |
+| 16h | 204 | 174 | 137 |
+| 24h | 204 | 174 | 137 |
+
+Regularly spaced sessions cannot distinguish caps longer than their
+interval. Irregular schedules and missed days remain unmodeled.
+
+Each purchase records the before/after sustainable rate in its own
+phase: gross egg output, fuel-limited nugget output, or supply-limited
+restaurant revenue without inventory buffers. A purchase is meaningful
+if it starts positive production, raises that rate by at least 1%
+(configurable via meaningfulFraction), or unlocks Secret Sauce.
+This is an illustrative proxy, not an engagement measurement. It does
+not measure cross-phase effects of a single purchase or affordability
+of purchases that the policy did not select.
+
+CI publishes an informational comparison.md and comparison.json artifact
+and job summary using the same current simulation harness against base
+and head production core/persistence. No numeric pacing threshold is a
+required check. Locally use `node scripts/economy-report.js BASE_WORKTREE OUTPUT_DIR`.
+Future changes to the core API must remain compatible with the comparison
+harness or update its adapter; incompatible reports fail explicitly.
+
+Provisional four-daily payback targets from a fresh save: Maurice 4–12h,
+automated factory within 24h, Secret Sauce 48–72h, truck 72–96h,
+drive-thru 96–120h, Distribution Center 168–240h. First automated egg
+production should take under one minute in real play; batched clicks
+cannot validate this target. Treat all targets as hypotheses.
+
+### Simulate an existing save (developer workflow)
+
+In the browser developer console, export the local save to a local file:
+
+```js
+const raw = localStorage.getItem("chicken_clicker_save_v1");
+if (!raw) throw new Error("No saved game");
+const url = URL.createObjectURL(new Blob([raw], {type:"application/json"}));
+const a = document.createElement("a");
+a.href = url;
+a.download = "chicken-save.json";
+a.click();
+setTimeout(() => URL.revokeObjectURL(url), 1000);
+```
+
+Run `node scripts/economy-progression.js --save chicken-save.json` for
+a 30-day active-policy projection in JSON. The simulator validates the
+snapshot via the existing persistence loader without applying offline
+time between the save timestamp and the simulation start. Already
+achieved milestones are marked at zero; remaining milestones measure
+time from the snapshot, not from original game creation. The save
+file is read-only; do not commit actual player saves. Pause settings
+are retained; a paused phase may stall under the scripted policy.
