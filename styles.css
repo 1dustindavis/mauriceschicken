@@ -956,3 +956,49 @@ html {
 .nugget-pause:disabled { opacity: 0.4; cursor: not-allowed; }
 
 #secret-sauce { margin-top: 8px; }
+
+/* Restaurants: warm fast-food red and cream, independent of factory colors. */
+#restaurant-section {
+  background: linear-gradient(160deg, #fff7ee, #f9d9d6);
+  border-color: #d88c84;
+  color: #58231f;
+  box-shadow: 0 10px 28px rgba(122, 39, 32, 0.16);
+}
+#restaurant-section .stat-nugget {
+  background: #fffaf5;
+  border-color: #e5aaa2;
+}
+#restaurant-section .stat-nugget .label { color: #733b35; opacity: 1; }
+#restaurant-section .stat-nugget strong { color: #a22626; overflow-wrap: anywhere; }
+#restaurant-section .nugget-item {
+  background: #fffaf5;
+  border-color: #e5aaa2;
+}
+#restaurant-section .nugget-buy {
+  background: #b92e32;
+  color: #fff;
+}
+#restaurant-section .nugget-buy:disabled {
+  background: #edd3cf;
+  color: #76534f;
+}
+#restaurant-section .factory-toggle {
+  background: #fffaf5;
+  border-color: #b92e32;
+  color: #98252a;
+}
+#restaurant-section .factory-toggle.factory-paused {
+  background: #f9e3c6;
+  border-color: #a66b2a;
+  color: #71400e;
+}
+#restaurant-section #restaurant-warning {
+  background: #fff1dc;
+  border-color: #bd782e;
+  border-left-color: #bd782e;
+  color: #713e0d;
+}
+#restaurant-section button:focus-visible {
+  outline: 3px solid #862329;
+  outline-offset: 3px;
+}
