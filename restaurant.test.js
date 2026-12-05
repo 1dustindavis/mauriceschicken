@@ -211,3 +211,47 @@ test("invalid restaurant decision and stand limit are rejected", () => {
   assert.throws(()=>simulate({...strategies.active,decision:"unknown"}),RangeError);
   assert.throws(()=>simulate({...strategies.active,standLimit:0}),RangeError);
 });
+
+
+test("offline cap sensitivity credits only eligible elapsed time", () => {
+  const {offlineSensitivity,simulate,strategies}=require("./scripts/economy-progression.js");
+  const rows=offlineSensitivity(30);
+  assert.equal(rows.length,12);
+  for(const r of rows) assert.equal(r.creditedSeconds,30*r.sessions*Math.min(24/r.sessions,r.offlineCapHours)*3600);
+  const twice=rows.filter(r=>r.sessions===2);
+  assert.ok(twice[0].milestones.distributionReveal>twice[1].milestones.distributionReveal);
+  assert.equal(twice[1].milestones.distributionReveal,twice[3].milestones.distributionReveal);
+  assert.throws(()=>simulate({...strategies.active,offlineCapHours:0}),RangeError);
+});
+
+test("meaningful purchase metrics are bounded and saved snapshots are not credited twice", () => {
+  const {simulate,strategies}=require("./scripts/economy-progression.js");
+  const policy={...strategies.active,restaurants:true,fullRestaurants:true};
+  const result=simulate(policy,{},14);
+  for(const w of Object.values(result.restaurant.phaseWindows).filter(Boolean)){
+    assert.ok(w.meaningfulPurchaseSessions<=w.purchaseSessions);
+    assert.ok(w.meaningfulPurchaseCount<=w.purchaseCount);
+    assert.ok(w.longestMeaningfulDroughtSeconds>=w.longestDroughtSeconds);
+  }
+  const raw={eggs:1000000,nuggets:100000,secretSauce:true,nuggetStands:1,producers:[{id:"maurice",owned:1}],lastSaved:1000};
+  const resumed=simulate(policy,{},1,raw);
+  assert.equal(resumed.initialSave,true);
+  const initial=resumed.restaurant.milestoneSnapshots.secretSaucePurchase;
+  assert.equal(initial.elapsedHours,0);
+  assert.equal(initial.creditedHours,0);
+  assert.equal(initial.eggs,raw.eggs);
+  assert.equal(initial.nuggets,raw.nuggets);
+  assert.equal(initial.dollars,0);
+  assert.throws(()=>simulate(policy,{},1,{eggs:-1}),/Invalid simulation save/);
+  assert.throws(()=>simulate({...policy,meaningfulFraction:-1}),RangeError);
+});
+
+test("economy report comparisons preserve unreached milestones and show zero for identical rules", () => {
+  const {restaurantSensitivity}=require("./scripts/economy-progression.js");
+  const {summary,compareRows,markdown}=require("./scripts/economy-report.js");
+  const rows=summary(restaurantSensitivity(30));
+  const comparison=compareRows(rows,rows);
+  assert.equal(comparison.length,12);
+  for(const r of comparison)for(const [k,v] of Object.entries(r.deltaHours))assert.equal(v,r.head.milestones[k]===null?null:0);
+  assert.match(markdown({comparison}),/Provisional pacing targets/);
+});
