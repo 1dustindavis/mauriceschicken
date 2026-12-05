@@ -6,6 +6,7 @@
   }
 })(globalThis, function (core) {
   const SAVE_KEY = "chicken_clicker_save_v1";
+  const OFFLINE_CAP_HOURS = 12;
   const fields = ["eggs", "lifetimeEggs", "eggsPerClick", "totalClicks",
     "nuggets", "totalNuggets", "totalFlameClicks", "totalNuggetUpgradesPurchased", "dollars", "lifetimeDollars", "nuggetsSold", "nuggetStands", "chickenTrucks", "driveThrus"];
   const counts = new Set(["eggsPerClick", "totalClicks", "totalFlameClicks", "totalNuggetUpgradesPurchased", "nuggetStands", "chickenTrucks", "driveThrus"]);
@@ -65,7 +66,7 @@
     if (data.lastSaved !== undefined) {
       const saved = number(data.lastSaved, true);
       if (saved > 8640000000000000) throw new Error("Invalid timestamp");
-      const elapsed = Math.min(Math.max(0, now - saved) / 1000, 8 * 60 * 60);
+      const elapsed = Math.min(Math.max(0, now - saved) / 1000, OFFLINE_CAP_HOURS * 60 * 60);
       core.applyPassiveGain(state, producers, elapsed);
       core.applyNuggetPassiveGain(state, producers, upgrades, elapsed);
       core.applyRestaurantGain(state, elapsed);
@@ -131,5 +132,5 @@
     return { load, save, reset };
   }
 
-  return { createPersistence, SAVE_KEY };
+  return { createPersistence, SAVE_KEY, OFFLINE_CAP_HOURS };
 });
