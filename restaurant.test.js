@@ -118,6 +118,6 @@ test("full restaurant simulation reaches distribution teaser for all strategies"
     assert.ok(Number.isFinite(m.distributionReveal));
     assert.ok(m.firstNuggetStand <= m.firstChickenTruck);
     assert.ok(m.firstDriveThru <= m.distributionReveal);
-    assert.ok(m.distributionReveal <= m.distributionPurchase);
+    assert.ok(m.distributionReveal - m.secretSaucePurchase >= 72 * 3600);
   }
 });
