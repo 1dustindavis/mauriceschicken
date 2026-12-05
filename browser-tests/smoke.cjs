@@ -287,23 +287,19 @@ async function reset(p,accept) {
         assert.equal(await p.locator('#distribution-card').isVisible(),false);
         await p.evaluate(()=>{state.lifetimeDollars=DISTRIBUTION_CENTER.revealAt;render();});
         assert.equal(await p.locator('#distribution-card').isVisible(),true);
-        assert.equal(await p.locator('#buy-distribution').isDisabled(),true);
-        await screenshot(p,viewport+'-distribution-revealed');
-        await p.evaluate(()=>{state.lifetimeDollars=DISTRIBUTION_CENTER.cost+55000;state.dollars=DISTRIBUTION_CENTER.cost;render();});
-        await p.locator('#buy-distribution').click();
-        assert.equal(await value(p,'state.distributionCenter'),true);
-        assert.equal(await p.locator('#distribution-card').isVisible(),false);
-        assert.equal(await p.locator('#distribution-complete').isVisible(),true);
+        assert.equal(await p.locator('#distribution-card button').count(),0);
+        assert.match(await p.locator('#distribution-card').textContent(),/Coming soon/);
+        await p.evaluate(()=>save());
         await p.reload();
-        assert.equal(await value(p,'state.distributionCenter'),true);
+        assert.equal(await p.locator('#distribution-card').isVisible(),true);
         assert.equal(await value(p,'state.chickenTrucks'),1);
         assert.equal(await value(p,'state.driveThrus'),1);
         assert.ok(await value(p,'document.documentElement.scrollWidth <= innerWidth + 1'));
-        await screenshot(p,viewport+'-distribution-complete');
+        await screenshot(p,viewport+'-distribution-teaser');
         await reset(p,true);
         assert.equal(await p.locator('#restaurant-section').isVisible(),false);
-        assert.equal(await value(p,'state.distributionCenter'),false);
-      },{save:{...advanced,secretSauce:true,restaurantsPaused:true,nuggetStands:1,dollars:55000,lifetimeDollars:55000,totalNuggets:101000000},mobile});
+        assert.equal(await p.locator('#distribution-card').isVisible(),false);
+      },{save:{...advanced,secretSauce:true,restaurantsPaused:true,nuggetStands:1,dollars:10500000,lifetimeDollars:10500000,totalNuggets:101000000},mobile});
     }
     await scenario('elapsed time simulation independent of rendering throttle',async p=>{
       const result=await p.evaluate(()=>{
