@@ -281,6 +281,19 @@ async function reset(p,accept) {
         assert.equal(await value(p,'state.chickenTrucks'),1);
         assert.equal(await value(p,'state.driveThrus'),1);
         assert.equal(await p.locator('#distribution-card').isVisible(),false);
+        assert.equal(await p.locator('#resource-bar button:visible').count(),3);
+        await p.locator('[data-phase="farm"]').click();
+        await p.locator('[data-phase="restaurant-section"]').click();
+        assert.equal(await p.locator('#resource-bar').isVisible(),true);
+        await p.locator('#restaurant-toggle').click();
+        await p.locator('#pause-truck').click();
+        assert.equal(await value(p,'state.truckPaused'),true);
+        assert.equal(await value(p,'restaurantCapacity(state)'),310);
+        await p.reload();
+        assert.equal(await value(p,'state.truckPaused'),true);
+        await p.locator('#pause-truck').click();
+        assert.equal(await value(p,'restaurantCapacity(state)'),360);
+        await p.locator('#restaurant-toggle').click();
         await screenshot(p,viewport+'-restaurant-expansion');
         await p.evaluate(()=>{state.lifetimeDollars=DISTRIBUTION_CENTER.revealAt-1;state.dollars=DISTRIBUTION_CENTER.revealAt-1;save();});
         await p.reload();
@@ -298,8 +311,9 @@ async function reset(p,accept) {
         await screenshot(p,viewport+'-distribution-teaser');
         await reset(p,true);
         assert.equal(await p.locator('#restaurant-section').isVisible(),false);
+        assert.equal(await p.locator('#resource-bar button:visible').count(),1);
         assert.equal(await p.locator('#distribution-card').isVisible(),false);
-      },{save:{...advanced,secretSauce:true,restaurantsPaused:true,nuggetStands:1,dollars:10500000,lifetimeDollars:10500000,totalNuggets:101000000},mobile});
+      },{save:{...advanced,secretSauce:true,restaurantsPaused:true,nuggetStands:1,dollars:15750000,lifetimeDollars:15750000,totalNuggets:101000000},mobile});
     }
     await scenario('elapsed time simulation independent of rendering throttle',async p=>{
       const result=await p.evaluate(()=>{
