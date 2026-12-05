@@ -152,3 +152,37 @@ use a one-second supply estimate, and milestone times are session-boundary
 observations, not exact event times. Casual play continues to credit at most
 eight hours per session, unlike continuous active/aggressive play. No live
 economy constants are changed by these diagnostics.
+
+
+### Restaurant sensitivity and purchase cadence
+
+Run `node scripts/economy-progression.js --restaurant-sensitivity` (add
+`--json` for full diagnostics). The 30-day matrix holds the daily egg-click
+budget at 240 and the reserve at 25%, varying four schedules and three
+purchase policies independently. Bootstrap flame attempts still depend on
+session cadence. Payback buys by marginal cost/output; highestOutput buys
+the highest-output affordable eligible tier; limited buys at most one
+producer, factory, additional stand and dollar-funded restaurant per
+session (bootstrap stand and unlock purchases are separate). All policies
+retain the sustainable supply constraint. Continuous twice-daily is a
+counterfactual without the offline cap, not a second real offline schedule.
+
+| Schedule | Payback teaser h | Highest-output teaser h | Limited teaser h |
+| --- | ---: | ---: | ---: |
+| Twice daily, capped | 288 | 300 | >720 |
+| Four daily, capped | 174 | 192 | 606 |
+| Hourly, capped | 137 | 138 | 208 |
+| Twice daily, continuous | 204 | 228 | >720 |
+
+Purchase windows use half-open elapsed intervals [start,end), ending at
+the next unlock or the simulation horizon if unreached. Boundary purchases
+belong to the next phase; a zero-duration phase has no sessions. The
+restaurant-only and all-phase purchase metrics are separate. Longest
+drought includes initial and trailing gaps; purchase sessions count
+distinct visit timestamps, not individual purchases. The reachedEnd flag
+distinguishes a completed phase from a right-censored observation.
+For hourly payback, restaurant purchases occur in 56/109 restaurant-phase
+sessions, any-phase purchases in 86/109, with maximum gaps of 6h and 3h.
+Hourly limited has a 22h restaurant purchase drought before the teaser,
+but some purchase in every restaurant-phase session. Neither statistic
+measures fun or actual player engagement. No live balance changes.
