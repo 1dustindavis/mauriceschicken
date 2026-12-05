@@ -96,6 +96,9 @@
       lifetimeDollars: 0,
       nuggetsSold: 0,
       nuggetStands: 0,
+      chickenTrucks: 0,
+      driveThrus: 0,
+      distributionCenter: false,
       restaurantsPaused: false,
       revealedSecrets: 0,
       lastTick: Date.now(),
@@ -248,8 +251,39 @@
     return true;
   }
 
+  const RESTAURANT_BUILDINGS = [
+    { id: "truck", name: "Chicken Truck", field: "chickenTrucks", baseCost: 5000, growth: 1.25, nuggetsPerSecond: 50, dollarsPerNugget: 1 },
+    { id: "drive", name: "Maurice-fil-A Drive-Thru", field: "driveThrus", baseCost: 50000, growth: 1.25, nuggetsPerSecond: 300, dollarsPerNugget: 1 },
+  ];
+  const DISTRIBUTION_CENTER = { revealAt: 10000000, cost: 25000000 };
+
+  function restaurantBuildingCost(state, item) {
+    return Math.floor(item.baseCost * Math.pow(item.growth, state[item.field]));
+  }
+
+  function buyRestaurantBuilding(state, id) {
+    const item = RESTAURANT_BUILDINGS.find(entry => entry.id === id);
+    if (!state.secretSauce || !item) return false;
+    const cost = restaurantBuildingCost(state, item);
+    if (!Number.isFinite(cost) || state.dollars < cost) return false;
+    state.dollars -= cost;
+    state[item.field]++;
+    return true;
+  }
+
+  function canRevealDistribution(state) {
+    return state.secretSauce && state.driveThrus > 0 && state.lifetimeDollars >= DISTRIBUTION_CENTER.revealAt;
+  }
+
+  function buyDistributionCenter(state) {
+    if (state.distributionCenter || !canRevealDistribution(state) || state.dollars < DISTRIBUTION_CENTER.cost) return false;
+    state.dollars -= DISTRIBUTION_CENTER.cost;
+    state.distributionCenter = true;
+    return true;
+  }
+
   function restaurantCapacity(state) {
-    return state.secretSauce && !state.restaurantsPaused ? state.nuggetStands * NUGGET_STAND.nuggetsPerSecond : 0;
+    return state.secretSauce && !state.restaurantsPaused ? state.nuggetStands * NUGGET_STAND.nuggetsPerSecond + RESTAURANT_BUILDINGS.reduce((sum, item) => sum + state[item.field] * item.nuggetsPerSecond, 0) : 0;
   }
 
   function applyRestaurantGain(state, seconds) {
@@ -288,6 +322,7 @@
   }
 
   return {
+    RESTAURANT_BUILDINGS, DISTRIBUTION_CENTER, restaurantBuildingCost, buyRestaurantBuilding, canRevealDistribution, buyDistributionCenter,
     SECRET_SAUCE, NUGGET_STAND, canRevealSauce, buySecretSauce, nuggetStandCost, buyNuggetStand, restaurantCapacity, applyRestaurantGain,
     DEFAULT_PRODUCERS,
     DEFAULT_NUGGET_UPGRADES,
