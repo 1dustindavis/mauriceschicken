@@ -84,6 +84,14 @@ function simulate(strategy, variant = {}, days = 14, savedRaw = null) {
   const record = (p, cost) => { logPurchase(producers.includes(p) ? 'farm' : 'factory', p.id, cost); const x = purchases[p.id]; x.longestGap = Math.max(x.longestGap, game.elapsed - (x.last ?? 0)); x.first ??= game.elapsed; x.last = game.elapsed; x.count++; };
   let starvedSeconds = 0, creditedSeconds = 0, activeSeconds = 0;
   const interval = 86400 / strategy.sessions;
+  // Optional repeating daily visit offsets (hours), including empty/missed days.
+  const calendar = strategy.calendar;
+  if (calendar !== undefined && (!Array.isArray(calendar) || !calendar.length || calendar.length > 31 ||
+      calendar.some(day => !Array.isArray(day) || day.length > 24 || day.some((h,i) => !Number.isFinite(h) || h < 0 || h >= 24 || (i && h <= day[i-1]))) ||
+      calendar[0][0] !== 0)) throw new RangeError("Invalid visit calendar");
+  const visits = calendar ? Array.from({length:days},(_,day)=>calendar[day%calendar.length].map(h=>day*86400+h*3600)).flat() :
+    Array.from({length:days*strategy.sessions},(_,i)=>i*interval);
+  const horizon = days * 86400;
   const mark = (key, condition) => {
     if (condition && milestones[key] === undefined) {
       milestones[key] = game.elapsed;
@@ -142,7 +150,9 @@ function simulate(strategy, variant = {}, days = 14, savedRaw = null) {
     }
   }
   if (savedRaw !== null) observe();
-  for (let session = 0; session < days * strategy.sessions; session++) {
+  for (let session = 0; session < visits.length; session++) {
+    const nextVisit = visits[session+1] ?? horizon;
+    const elapsedInterval = nextVisit - game.elapsed;
     const sessionStart = game.elapsed, purchaseStart = purchaseEvents.length;
     for (let i = 0; i < strategy.clicks; i++) core.applyClick(state);
     buyEggs();
@@ -193,7 +203,7 @@ function simulate(strategy, variant = {}, days = 14, savedRaw = null) {
       }
     }
     observe();
-    const seconds = Math.min(interval, capHours * 3600);
+    const seconds = Math.min(elapsedInterval, capHours * 3600);
     const eps = core.totalEps(producers);
     const capacity = core.totalNps(upgrades);
     const demand = capacity * fuelCost(state, variant);
@@ -218,10 +228,10 @@ function simulate(strategy, variant = {}, days = 14, savedRaw = null) {
     }
     if (strategy.restaurants) sessionEvents.push({ elapsedSeconds: sessionStart, creditedSeconds: seconds, purchaseCount: purchaseEvents.length - purchaseStart });
     creditedSeconds += seconds;
-    game.elapsed += interval;
+    game.elapsed = nextVisit;
     observe();
-    if ((session + 1) % strategy.sessions === 0) {
-      const day = (session + 1) / strategy.sessions;
+    if (calendar || (session + 1) % strategy.sessions === 0) {
+      const day = game.elapsed / 86400;
       if (strategy.restaurants) restaurantCheckpoints.push({ day, ...restaurantSnapshot() });
       if ([1, 3, 7, 14, 30, 90, 365, days].includes(day)) {
         checkpoints.push({ day, eggs: state.eggs, nuggets: state.nuggets,
@@ -296,6 +306,20 @@ function compare(days = 14) {
 }
 
 // Hold daily click budget and reserve fixed while varying schedule and purchase policy.
+function irregularSensitivity(days = 30) {
+  // Equal clicks per visit; missed visits also mean fewer clicks and decisions.
+  const calendars = {
+    regularTwice: [[0,12]],
+    unevenTwice: [[0,8]],
+    weekdaysOnly: [[0,8],[0,8],[0,8],[0,8],[0,8],[],[]],
+    missedMidweek: [[0,8],[0,8],[],[0,8],[0,8],[0,8],[0,8]],
+  };
+  return Object.entries(calendars).flatMap(([schedule,calendar]) => [8,12,16,24].map(offlineCapHours => {
+    const policy = {sessions:2,clicks:120,reserve:.25,calendar,offlineCapHours,restaurants:true,fullRestaurants:true};
+    return {schedule,offlineCapHours,policy,...simulate(policy,{},days)};
+  }));
+}
+
 function offlineSensitivity(days = 30) {
   return [8,12,16,24].flatMap(offlineCapHours => [2,4,24].map(sessions => {
     const policy = {sessions,clicks:240/sessions,reserve:.25,offlineCapHours,restaurants:true,fullRestaurants:true};
@@ -323,6 +347,10 @@ if (require.main === module) {
     if (!process.argv[saveIndex+1]) throw new Error("Provide a JSON save path");
     const raw = require("node:fs").readFileSync(process.argv[saveIndex+1],"utf8");
     console.log(JSON.stringify(simulate({...strategies.active,restaurants:true,fullRestaurants:true},{},30,raw),null,2));
+  } else if (process.argv.includes("--irregular-sensitivity")) {
+    const rows = irregularSensitivity();
+    if (process.argv.includes("--json")) console.log(JSON.stringify(rows,null,2));
+    else console.table(rows.map(r=>({schedule:r.schedule,capHours:r.offlineCapHours,teaserHours:r.milestones.distributionReveal===undefined?null:r.milestones.distributionReveal/3600,creditedHours:r.creditedSeconds/3600,visits:r.restaurant.sessionEvents.length})));
   } else if (process.argv.includes("--offline-sensitivity")) {
     const rows = offlineSensitivity();
     if (process.argv.includes("--json")) console.log(JSON.stringify(rows,null,2));
@@ -355,4 +383,4 @@ if (require.main === module) {
   }));
   }
 }
-module.exports = { strategies, variants, simulate, compare, restaurantSensitivity, offlineSensitivity };
+module.exports = { strategies, variants, simulate, compare, restaurantSensitivity, offlineSensitivity, irregularSensitivity };
