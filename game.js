@@ -78,6 +78,8 @@ function renderRestaurants() {
   sauce.hidden = state.secretSauce || !canRevealSauce(state, producers);
   sauceButton.disabled = sauce.hidden || state.nuggets < SECRET_SAUCE.cost;
   sauceButton.textContent = "Buy for " + formatNumber(SECRET_SAUCE.cost) + " 🍗";
+  sauceButton.setAttribute("aria-label", `Buy Secret Sauce for ${formatRawNumber(SECRET_SAUCE.cost, 0)} nuggets`);
+  sauceButton.title = `${formatRawNumber(SECRET_SAUCE.cost, 0)} nuggets`;
   document.getElementById("restaurant-section").classList.toggle("hidden", !state.secretSauce);
   if (!state.secretSauce) return;
   const capacity = restaurantCapacity(state);
@@ -91,6 +93,8 @@ function renderRestaurants() {
   const cost = nuggetStandCost(state);
   buy.textContent = "Buy for " + formatNumber(cost) + " 🍗";
   buy.disabled = state.nuggets < cost || !Number.isFinite(cost);
+  buy.setAttribute("aria-label", `Buy Nugget Stand for ${formatRawNumber(cost, 0)} nuggets`);
+  buy.title = `${formatRawNumber(cost, 0)} nuggets`;
   const toggle = document.getElementById("restaurant-toggle");
   toggle.textContent = state.restaurantsPaused ? "Resume restaurants" : "Pause restaurants";
   toggle.classList.toggle("factory-paused", state.restaurantsPaused);
@@ -866,7 +870,7 @@ function load() {
 }
 
 function resetSave() {
-  if (!persistence.reset(() => window.confirm("Reset all eggs, nuggets, money and upgrades? This cannot be undone."))) return;
+  if (!persistence.reset(() => window.confirm("Reset all game progress? This cannot be undone."))) return;
   eggParticlesEl.innerHTML = "";
   nuggetParticlesEl.innerHTML = "";
   render();
