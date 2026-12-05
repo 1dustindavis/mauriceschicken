@@ -97,14 +97,13 @@
           </div>
           <p id="factory-state" class="factory-state" role="status">Automatic production enabled.</p>
           <ul id="nugget-store-list"></ul>
-          <div id="secret-sauce" hidden>
-            <h3>Secret Sauce</h3>
-            <p>Maurice has been experimenting after hours.</p>
-            <button id="buy-secret-sauce" class="nugget-buy" type="button"></button>
+          <div id="secret-sauce" class="nugget-item" hidden>
+            <div><h4>Secret Sauce</h4><p>Maurice has been experimenting after hours.</p></div>
+            <div class="nugget-controls"><span class="nugget-pause-slot" aria-hidden="true"></span><button id="buy-secret-sauce" class="nugget-buy" type="button"></button></div>
           </div>
         </section>
       </section>
-      <section id="restaurant-section" class="nugget-section hidden">
+      <section id="restaurant-section" class="nugget-section hidden" aria-live="polite">
         <header class="nugget-head">
           <h2>Maurice's Restaurants</h2>
           <p>Maurice has perfected his secret sauce. Unfortunately, he now has more nuggets than he can eat. Perhaps someone would pay for them?</p>
@@ -117,7 +116,7 @@
         <p id="restaurant-warning" role="status" hidden>Not enough nuggets to serve customers at full capacity.</p>
         <section class="nugget-store">
           <div class="factory-controls"><h3>Restaurants</h3><button id="restaurant-toggle" class="factory-toggle" type="button">Pause restaurants</button></div>
-          <ul><li class="nugget-item"><div><h4 id="stand-title">Nugget Stand (0)</h4><p>A humble roadside stand. Sells 10 nuggets/sec for $1 each.</p></div><button id="buy-stand" class="nugget-buy" type="button"></button></li></ul>
+          <ul id="restaurant-store-list"><li class="nugget-item"><div><h4 id="stand-title">Nugget Stand (0)</h4><p>A humble roadside stand. Sells 10 nuggets/sec for $1 each.</p></div><div class="nugget-controls"><span class="nugget-pause-slot" aria-hidden="true"></span><button id="buy-stand" class="nugget-buy" type="button"></button></div></li></ul>
         </section>
       </section>
       <details id="lifetime-stats" class="lifetime-stats">
