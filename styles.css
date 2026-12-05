@@ -434,30 +434,13 @@ html {
   gap: 10px;
 }
 
-.nugget-status.is-floating-top,
-.nugget-status.is-floating-bottom {
-  position: fixed;
-  left: var(--nugget-float-left, 0);
-  width: var(--nugget-float-width, 100%);
-  z-index: 2000;
-  padding: 10px 12px;
-  border-radius: 18px;
-  background: linear-gradient(160deg, #1d252f, #2f3943);
-  border: 2px solid #5f6f7f;
-  box-shadow: 0 10px 28px rgba(17, 24, 32, 0.35);
-}
 
-.nugget-status.is-floating-top {
-  top: var(--nugget-float-top, 88px);
-}
 
-.nugget-status.is-floating-bottom {
-  bottom: 10px;
-}
 
-.nugget-section.has-floating-nugget-top {
-  padding-top: 118px;
-}
+
+
+
+
 
 .stat-nugget {
   position: relative;
@@ -466,12 +449,7 @@ html {
   border: 1px solid #556373;
 }
 
-.nugget-status.is-floating-top .stat-nugget,
-.nugget-status.is-floating-bottom .stat-nugget {
-  border-radius: 12px;
-  background: #0e1822;
-  border: 1px solid #677789;
-}
+
 
 .stat-nugget .label {
   color: #a9bacb;
@@ -881,19 +859,7 @@ html {
   }
 
   .nugget-status.is-floating-top,
-  .nugget-status.is-floating-bottom {
-    width: min(96vw, var(--nugget-float-width, 96vw));
-    left: max(2vw, var(--nugget-float-left, 2vw));
-  }
-
-  .reset {
-    margin-left: auto;
-  }
-
-  .item {
-    grid-template-columns: 1fr;
-  }
-}
+  
 
 .lifetime-stats {
   background: var(--card);
@@ -1020,3 +986,63 @@ html {
 .restaurant-building div { font-size: 1.4rem; margin-top: 8px; }
 .restaurants-paused { opacity: .65; }
 .restaurant-coming-soon { color: #98252a; font-size: .9rem; }
+
+/* One sticky resource navigator; phase-local details stay in document flow. */
+.resource-bar {
+  position: sticky; top: 8px; z-index: 2100;
+  display: flex; gap: 5px; padding: 5px;
+  border: 1px solid #d8c6a9; border-radius: 14px;
+  background: #fffdf7; box-shadow: 0 5px 16px #39281029;
+}
+.resource-bar button {
+  flex: 1 1 0; min-width: 0; display: grid; gap: 2px;
+  padding: 7px 9px; border: 1px solid #ecd9b0; border-radius: 9px;
+  background: #fff6de; color: #634616; text-align: left;
+  font: inherit; cursor: pointer; touch-action: manipulation;
+}
+.resource-bar button[hidden], #egg-net-stat[hidden], #nugget-flow[hidden],
+#restaurant-section .nugget-pause[hidden] { display: none; }
+.resource-bar button span, .resource-bar button small { font-size: .75rem; }
+.resource-bar button strong { font-size: clamp(.9rem, 2.5vw, 1.15rem); overflow-wrap: anywhere; }
+.resource-bar button small { font-weight: 600; overflow-wrap: anywhere; }
+.resource-bar .resource-nugget { background: #26313c; color: #ffe39b; border-color: #526575; }
+.resource-bar .resource-money { background: #f9dfd8; color: #98252a; border-color: #d88c84; }
+.resource-bar button:focus-visible { outline: 3px solid #98601d; outline-offset: 2px; }
+#farm, #nugget-section, #restaurant-section { scroll-margin-top: var(--resource-offset, 100px); }
+.status { position: static; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); }
+.status.has-spend { grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); }
+#nugget-flow { grid-template-columns: repeat(2,minmax(0,1fr)); }
+#restaurant-section .nugget-pause { background: #fffaf5; border-color: #d88c84; color: #98252a; }
+#restaurant-section .nugget-buy { grid-column: 2; }
+#restaurant-section .nugget-pause { grid-column: 1; grid-row: 1; }
+.restaurant-scene {
+  position: relative; isolation: isolate; overflow: hidden; margin: 12px 0;
+  border: 1px solid #d88c84; border-radius: 14px; padding: 20px 12px 0;
+  min-height: 200px;
+  background: linear-gradient(#fce3cd 0%, #fff5e4 55%, #b9c8a3 55%, #b9c8a3 72%, #aaa19a 72%);
+}
+.restaurant-sun { position: absolute; top: 12px; right: 20px; width: 36px; height: 36px; background: #f5be67; border-radius: 50%; z-index: -1; }
+.restaurant-scene .restaurant-visuals { align-items: end; margin: 0; min-height: 118px; }
+.restaurant-scene .restaurant-building { background: #fffaf5d9; padding: 8px; min-width: 0; }
+.restaurant-building strong { font-size: .85rem; }
+.restaurant-lots { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; }
+.restaurant-lots span { position: relative; display: inline-grid; align-items: end; justify-items: center; width: 64px; height: 48px; background: #fff1d5; border: 1px solid #a65a45; border-radius: 3px; }
+.restaurant-lots span b { align-self: start; font-size: 7px; color: #a22626; padding: 2px; }
+.restaurant-lots span i { position: absolute; inset: 21px 12px 4px; background: #946d59; border: 2px solid #fffaf5; }
+.restaurant-lots .roadside-stand::before { content: ""; position: absolute; top: 12px; left: -3px; right: -3px; height: 9px; background: repeating-linear-gradient(90deg,#b92e32 0 8px,#fff1d5 8px 16px); }
+.restaurant-lots .roadside-truck { background: #b92e32; height: 35px; border-radius: 5px 12px 5px 5px; margin-bottom: 7px; }
+.restaurant-lots .roadside-truck b { color: #fff; }
+.restaurant-lots .roadside-truck i { inset: 13px 9px 5px; background: #f7e0c0; }
+.restaurant-lots .roadside-truck::after { content: ""; position: absolute; bottom: -7px; left: 7px; width: 10px; height: 10px; border-radius: 50%; background: #363334; box-shadow: 39px 0 #363334; }
+.restaurant-lots .roadside-drive { width: 88px; height: 53px; border-top: 9px solid #b92e32; }
+.restaurant-lots .roadside-drive i { background: #83aab4; }
+.building-paused { opacity: .5; }
+.restaurant-road { position: relative; overflow: hidden; margin: 10px -12px 0; height: 32px; background: #66656a; border-top: 2px solid #e7dfcb; }
+.restaurant-road::before { content: ""; position: absolute; top: 50%; width: 100%; border-top: 2px dashed #f4d795; }
+.restaurant-car { position: absolute; left: -40px; top: 0; font-size: 23px; opacity: 0; }
+.selling .restaurant-car { opacity: 1; animation: restaurant-traffic var(--traffic-duration, 8s) linear infinite; }
+.selling .restaurant-car.second { animation-delay: calc(var(--traffic-duration, 8s) / -2); }
+@keyframes restaurant-traffic { from { left: -40px; } to { left: 100%; } }
+.restaurant-scene-state { margin: 0 -12px; padding: 7px 12px; background: #fffaf5; font-size: .85rem; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .selling .restaurant-car { animation: none; left: 30%; } .selling .restaurant-car.second { left: 65%; } }
+@media (max-width: 420px) { .resource-bar button { padding: 6px; } .resource-bar { gap: 3px; } }
