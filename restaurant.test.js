@@ -136,7 +136,7 @@ test("individual restaurant pauses affect capacity and proportional revenue", ()
 });
 
 
-test("mixed offline restaurant revenue respects individual pauses and eight-hour cap", () => {
+test("mixed offline restaurant revenue respects individual pauses and twelve-hour cap", () => {
   let raw = null, now = 100000;
   const storage = { getItem: () => raw, setItem: (_,v) => { raw = v; }, removeItem: () => { raw = null; } };
   const setup = () => {
@@ -145,15 +145,15 @@ test("mixed offline restaurant revenue respects individual pauses and eight-hour
   };
   const a = setup();
   assert.equal(a.persistence.load(), true);
-  Object.assign(a.state,{secretSauce:true,nuggetStands:1,chickenTrucks:1,driveThrus:1,truckPaused:true,nuggets:10000000});
+  Object.assign(a.state,{secretSauce:true,nuggetStands:1,chickenTrucks:1,driveThrus:1,truckPaused:true,nuggets:20000000});
   assert.equal(a.persistence.save(), true);
-  now += 12 * 3600 * 1000;
+  now += 24 * 3600 * 1000;
   const b = setup();
   assert.equal(b.persistence.load(), true);
   assert.equal(b.state.truckPaused,true);
-  assert.equal(b.state.nuggetsSold,310 * 8 * 3600);
-  assert.equal(b.state.dollars,610 * 8 * 3600);
-  assert.equal(b.state.nuggets,10000000 - b.state.nuggetsSold);
+  assert.equal(b.state.nuggetsSold,310 * 12 * 3600);
+  assert.equal(b.state.dollars,610 * 12 * 3600);
+  assert.equal(b.state.nuggets,20000000 - b.state.nuggetsSold);
   assert.equal(b.state.lifetimeDollars,b.state.dollars);
 });
 
