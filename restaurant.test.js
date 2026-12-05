@@ -1,0 +1,65 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const core = require("./game-core.js");
+const { createPersistence } = require("./persistence.js");
+
+test("secret sauce requires factory, lifetime milestone and inventory; purchase is unique", () => {
+  const s = core.createInitialState(), p = core.createDefaultProducers();
+  s.nuggets = core.SECRET_SAUCE.cost * 2;
+  s.totalNuggets = core.SECRET_SAUCE.revealAt;
+  assert.equal(core.buySecretSauce(s,p), false);
+  p.find(x => x.id === "maurice").owned = 1;
+  s.totalNuggets--;
+  assert.equal(core.canRevealSauce(s,p), false);
+  s.totalNuggets++;
+  assert.equal(core.canRevealSauce(s,p), true);
+  s.nuggets = core.SECRET_SAUCE.cost - 1;
+  assert.equal(core.buySecretSauce(s,p), false);
+  s.nuggets++;
+  assert.equal(core.buySecretSauce(s,p), true);
+  assert.equal(s.nuggets, 0);
+  s.nuggets = core.SECRET_SAUCE.cost;
+  assert.equal(core.buySecretSauce(s,p), false);
+});
+
+test("stands consume available nuggets, preserve lifetime production, and respect pause", () => {
+  const s = core.createInitialState();
+  s.nuggets = 100000;
+  assert.equal(core.buyNuggetStand(s), false);
+  s.secretSauce = true;
+  assert.equal(core.buyNuggetStand(s), true);
+  assert.equal(s.nuggets, 90000);
+  assert.equal(core.nuggetStandCost(s), 12000);
+  s.nuggets = 15;
+  assert.equal(core.applyRestaurantGain(s, 2), 15);
+  assert.equal(s.nuggets, 0);
+  assert.equal(s.nuggetsSold, 15);
+  assert.equal(s.lifetimeDollars, 15);
+  assert.equal(s.totalNuggets, 0);
+  s.nuggets = 100;
+  s.restaurantsPaused = true;
+  assert.equal(core.applyRestaurantGain(s, 10), 0);
+  assert.equal(s.nuggets, 100);
+});
+
+test("restaurant state persists, accrues offline and resets", () => {
+  let raw = null, time = 100000;
+  const storage = { getItem: () => raw, setItem: (_,v) => { raw = v; }, removeItem: () => { raw = null; } };
+  const setup = () => {
+    const state = core.createInitialState(), producers = core.createDefaultProducers(), upgrades = core.createDefaultNuggetUpgrades();
+    return { state, persistence: createPersistence({getStorage: () => storage,state,producers,upgrades,now: () => time}) };
+  };
+  const a = setup();
+  assert.equal(a.persistence.load(), true);
+  Object.assign(a.state,{secretSauce:true,nuggetStands:1,nuggets:100});
+  assert.equal(a.persistence.save(), true);
+  time += 5000;
+  const b = setup();
+  assert.equal(b.persistence.load(), true);
+  assert.equal(b.state.dollars, 50);
+  assert.equal(b.state.nuggets, 50);
+  assert.equal(b.persistence.reset(() => true), true);
+  assert.equal(b.state.secretSauce, false);
+  assert.equal(b.state.nuggetStands, 0);
+  assert.equal(b.state.dollars, 0);
+});
