@@ -285,9 +285,9 @@ async function reset(p,accept) {
         await p.locator('#buy-drive').click();
         assert.equal(await value(p,'state.chickenTrucks'),1);
         assert.equal(await value(p,'state.driveThrus'),1);
-        assert.match(await p.locator('.roadside-stand').first().textContent(),/🏪/);
+        assert.match(await p.locator('.roadside-stand').first().textContent(),/🛖/);
         assert.match(await p.locator('.roadside-truck').first().textContent(),/🚚/);
-        assert.match(await p.locator('.roadside-drive').first().textContent(),/🏬🍗/);
+        assert.match(await p.locator('.roadside-drive').first().textContent(),/🏪🍗/);
         assert.equal(await p.locator('#distribution-card').isVisible(),false);
         assert.equal(await p.locator('#resource-bar button:visible').count(),3);
         await p.locator('[data-phase="farm"]').click();
