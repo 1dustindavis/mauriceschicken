@@ -90,12 +90,12 @@ test("legacy missing fields and future timestamp retain compatibility", () => {
   assert.equal(f.upgrades[0].paused, false);
 });
 
-test("offline accrual caps both resources at eight hours", () => {
+test("offline accrual caps both resources at twelve hours", () => {
   const f = fixture(JSON.stringify({ eggs: 100, lastSaved: 1,
     producers: [{ id: "maurice", owned: 1 }], nuggetUpgrades: [{ id: "fryer", owned: 1 }] }));
   assert.ok(f.persistence.load());
-  assert.equal(f.state.nuggets, 0.3 * 28800);
-  assert.equal(f.state.eggs, 100 + 12000 * 28800 - 0.3 * 28800 * 30);
+  assert.equal(f.state.nuggets, 0.3 * 43200);
+  assert.equal(f.state.eggs, 100 + 12000 * 43200 - 0.3 * 43200 * 30);
 });
 
 test("cancel and failed removal preserve progress; confirmed reset restores defaults and saving", () => {
