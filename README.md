@@ -8,7 +8,7 @@ Open `index.html` in a browser or serve the directory with a static HTTP server.
 
 Run `npm test` with Node.js 24. GitHub Actions runs the tests and checks browser JavaScript syntax on pushes and pull requests.
 
-The game stores progress locally in the browser. Background-tab accrual and the eight-hour offline load cap are intentionally unchanged.
+The game stores progress locally in the browser. Background-tab accrual is unchanged. Offline accrual on load is capped at twelve hours.
 
 Lifetime statistics show cumulative eggs, clicks and purchases since the current save began. Nugget statistics appear after unlocking Maurice. Pause factory suspends all automatic nugget production, including offline production, without changing individual machine pause preferences, egg production or manual cooking.
 
@@ -45,7 +45,7 @@ Run `node scripts/economy-progression.js` (or append `--json`) to compare
 12 deterministic 14-day playthroughs starting from zero. Three policies:
 
 - Casual: two sessions/day, 100 egg clicks/session, 50% reserve, reload
-  accrual capped at eight hours/session (16 credited hours/day).
+  accrual capped at the production limit (now twelve hours/session). Historical tables used eight hours/session.
 - Active: hourly sessions, 250 egg clicks/session, 25% reserve, continuous accrual.
 - Aggressive: same cadence as active, but no egg or factory fuel reserve.
 
@@ -150,7 +150,7 @@ last restaurant purchase. Purchase gaps include offline time and may include
 other phase purchases; they are not measures of engagement. Snapshot rates
 use a one-second supply estimate, and milestone times are session-boundary
 observations, not exact event times. Casual play continues to credit at most
-eight hours per session, unlike continuous active/aggressive play. No live
+the production offline limit per session, unlike continuous active/aggressive play. The original simulations used eight hours. No live
 economy constants are changed by these diagnostics.
 
 
@@ -192,7 +192,7 @@ measures fun or actual player engagement. No live balance changes.
 
 Run `node scripts/economy-progression.js --offline-sensitivity` (or add
 `--json`) to compare caps of 8, 12, 16 and 24 hours. All use payback,
-240 egg clicks/day and a 25% reserve. The current live cap is unchanged.
+240 egg clicks/day and a 25% reserve. The historical 8-hour baseline and proposed 12-hour cap can be compared explicitly.
 
 | Cap | Twice daily teaser h | Four daily | Hourly |
 | --- | ---: | ---: | ---: |
