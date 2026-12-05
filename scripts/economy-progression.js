@@ -222,7 +222,8 @@ function simulate(strategy, variant = {}, days = 14) {
     if (start === undefined || end === undefined) return null;
     const events = purchaseEvents.filter(e => e.elapsedSeconds >= start && e.elapsedSeconds < end && (!phase || e.phase === phase));
     const times = [...new Set(events.map(e => e.elapsedSeconds))];
-    const gaps = [start, ...times, end].slice(1).map((t,i) => t-[start,...times][i]);
+    const boundaries = [start, ...times, end];
+    const gaps = boundaries.slice(1).map((t,i) => t-boundaries[i]);
     const sessions = sessionEvents.filter(e => e.elapsedSeconds >= start && e.elapsedSeconds < end);
     return { elapsedSeconds: end-start, creditedSeconds: sessions.reduce((n,e)=>n+e.creditedSeconds,0),
       sessions: sessions.length, purchaseSessions: times.length, purchaseCount: events.length,
@@ -232,8 +233,9 @@ function simulate(strategy, variant = {}, days = 14) {
   }
   const end = milestones.distributionReveal ?? game.elapsed;
   const phaseWindows = strategy.restaurants ? {
-    farm: windowMetrics(0, milestones.maurice ?? end),
-    factory: windowMetrics(milestones.maurice, milestones.secretSaucePurchase ?? end),
+    farm: windowMetrics(0, milestones.maurice ?? end, 'farm'),
+    factory: windowMetrics(milestones.maurice, milestones.secretSaucePurchase ?? end, 'factory'),
+    factoryAllPurchases: windowMetrics(milestones.maurice, milestones.secretSaucePurchase ?? end),
     restaurant: windowMetrics(milestones.secretSaucePurchase, end, 'restaurant'),
     restaurantAllPurchases: windowMetrics(milestones.secretSaucePurchase, end),
     preTruck: windowMetrics(milestones.secretSaucePurchase, milestones.firstChickenTruck ?? end, 'restaurant'),
@@ -241,7 +243,7 @@ function simulate(strategy, variant = {}, days = 14) {
     driveToTeaser: windowMetrics(milestones.firstDriveThru, end, 'restaurant'),
   } : null;
   if (phaseWindows) {
-    for (const [key, milestone] of Object.entries({farm:'maurice',factory:'secretSaucePurchase',restaurant:'distributionReveal',restaurantAllPurchases:'distributionReveal',preTruck:'firstChickenTruck',truckToDrive:'firstDriveThru',driveToTeaser:'distributionReveal'})) {
+    for (const [key, milestone] of Object.entries({farm:'maurice',factory:'secretSaucePurchase',factoryAllPurchases:'secretSaucePurchase',restaurant:'distributionReveal',restaurantAllPurchases:'distributionReveal',preTruck:'firstChickenTruck',truckToDrive:'firstDriveThru',driveToTeaser:'distributionReveal'})) {
       if (phaseWindows[key]) phaseWindows[key].reachedEnd = milestones[milestone] !== undefined;
     }
   }
