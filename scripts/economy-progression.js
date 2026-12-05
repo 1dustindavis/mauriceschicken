@@ -18,7 +18,7 @@ function fuelCost(state, variant) {
   return variant.legacyFuel ? core.flameEggCost(state) : variant.passiveFuel ?? core.passiveEggCost();
 }
 
-function simulate(strategy, variant = {}, days = 14) {
+function simulate(strategy, variant = {}, days = 14, savedRaw = null) {
   if (!Number.isInteger(days) || days < 1 || days > 365) throw new RangeError("Invalid days");
   if (variant.passiveFuel !== undefined && (!Number.isInteger(variant.passiveFuel) || variant.passiveFuel < 30 || variant.passiveFuel > 150)) throw new RangeError("Invalid passive fuel");
   if (variant.mauriceGrowth !== undefined && (!Number.isFinite(variant.mauriceGrowth) || variant.mauriceGrowth < 1.15 || variant.mauriceGrowth > 2)) throw new RangeError("Invalid Maurice growth");
@@ -29,7 +29,20 @@ function simulate(strategy, variant = {}, days = 14) {
   const decision = strategy.decision ?? "payback";
   if (!["payback", "highestOutput", "limited"].includes(decision)) throw new RangeError("Invalid decision policy");
   if (strategy.standLimit !== undefined && (!Number.isInteger(strategy.standLimit) || strategy.standLimit < 1)) throw new RangeError("Invalid stand limit");
+  const capHours = strategy.offlineCapHours ?? (strategy.capOffline ? 8 : Infinity);
+  if (strategy.offlineCapHours !== undefined && (!Number.isFinite(capHours) || capHours <= 0 || capHours > 24)) throw new RangeError("Invalid offline cap");
+  const meaningfulFraction = strategy.meaningfulFraction ?? .01;
+  if (!Number.isFinite(meaningfulFraction) || meaningfulFraction < 0 || meaningfulFraction > 1) throw new RangeError("Invalid meaningful fraction");
   const game = createEconomy();
+  if (savedRaw !== null) {
+    // Load the exact saved snapshot, without crediting wall-clock time.
+    const {createPersistence} = require("../persistence.js");
+    const raw = typeof savedRaw === "string" ? savedRaw : JSON.stringify(savedRaw);
+    const data = JSON.parse(raw);
+    const storage = { getItem: () => raw };
+    const persistence = createPersistence({getStorage:()=>storage,state:game.state,producers:game.producers,upgrades:game.upgrades,now:()=>data.lastSaved ?? 0});
+    if (!persistence.load()) throw new Error("Invalid simulation save");
+  }
   const { state, producers, upgrades } = game;
   const maurice = producers.find(p => p.id === "maurice");
   if (variant.mauriceGrowth !== undefined) maurice.costMultiplier = variant.mauriceGrowth;
@@ -38,7 +51,21 @@ function simulate(strategy, variant = {}, days = 14) {
   const restaurantPurchases = [];
   const purchaseEvents = [];
   const sessionEvents = [];
-  const logPurchase = (phase, id, cost) => { if (strategy.restaurants) purchaseEvents.push({ phase, id, cost, elapsedSeconds: game.elapsed }); };
+  const sustainable = () => {
+    const eps = core.totalEps(producers);
+    const nps = core.isNuggetSectionUnlocked(producers) ? Math.min(core.totalNps(upgrades,state.factoryPaused),eps/fuelCost(state,variant)) : 0;
+    const rates = core.restaurantRates({...state,nuggets:0},nps);
+    return {farm:eps, factory:nps, restaurant:rates.revenue};
+  };
+  let previousRates = sustainable();
+  const logPurchase = (phase, id, cost) => {
+    if (!strategy.restaurants) return;
+    const next = sustainable(), before = previousRates[phase], after = next[phase];
+    const increase = before > 0 ? (after-before)/before : null;
+    const meaningful = id === "secretSauce" || (after > before && (before === 0 || increase >= meaningfulFraction));
+    purchaseEvents.push({phase,id,cost,elapsedSeconds:game.elapsed,rateBefore:before,rateAfter:after,relativeIncrease:increase,meaningful});
+    previousRates = next;
+  };
   const restaurantCheckpoints = [];
   const milestoneSnapshots = {};
   let restaurantStarvedSeconds = 0, restaurantOperatingSeconds = 0, restaurantCreditedSeconds = 0;
@@ -112,6 +139,7 @@ function simulate(strategy, variant = {}, days = 14) {
       if (decision === 'limited') break;
     }
   }
+  if (savedRaw !== null) observe();
   for (let session = 0; session < days * strategy.sessions; session++) {
     const sessionStart = game.elapsed, purchaseStart = purchaseEvents.length;
     for (let i = 0; i < strategy.clicks; i++) core.applyClick(state);
@@ -163,7 +191,7 @@ function simulate(strategy, variant = {}, days = 14) {
       }
     }
     observe();
-    const seconds = strategy.capOffline ? Math.min(interval, 8 * 3600) : interval;
+    const seconds = Math.min(interval, capHours * 3600);
     const eps = core.totalEps(producers);
     const capacity = core.totalNps(upgrades);
     const demand = capacity * fuelCost(state, variant);
@@ -222,12 +250,17 @@ function simulate(strategy, variant = {}, days = 14) {
     if (start === undefined || end === undefined) return null;
     const events = purchaseEvents.filter(e => e.elapsedSeconds >= start && e.elapsedSeconds < end && (!phase || e.phase === phase));
     const times = [...new Set(events.map(e => e.elapsedSeconds))];
+    const meaningfulEvents = events.filter(e=>e.meaningful);
+    const meaningfulTimes = [...new Set(meaningfulEvents.map(e=>e.elapsedSeconds))];
+    const meaningfulBounds = [start,...meaningfulTimes,end];
     const boundaries = [start, ...times, end];
     const gaps = boundaries.slice(1).map((t,i) => t-boundaries[i]);
     const sessions = sessionEvents.filter(e => e.elapsedSeconds >= start && e.elapsedSeconds < end);
     return { elapsedSeconds: end-start, creditedSeconds: sessions.reduce((n,e)=>n+e.creditedSeconds,0),
       sessions: sessions.length, purchaseSessions: times.length, purchaseCount: events.length,
       distinctPurchaseTypes: new Set(events.map(e=>e.id)).size,
+      meaningfulPurchaseCount: meaningfulEvents.length, meaningfulPurchaseSessions: meaningfulTimes.length,
+      longestMeaningfulDroughtSeconds: Math.max(0,...meaningfulBounds.slice(1).map((t,i)=>t-meaningfulBounds[i])),
       longestDroughtSeconds: Math.max(0,...gaps), trailingDroughtSeconds: end-(times.at(-1)??start),
       noPurchaseSessions: sessions.length-times.length, reachedEnd: true };
   }
@@ -249,6 +282,7 @@ function simulate(strategy, variant = {}, days = 14) {
   }
   return { milestones, checkpoints, creditedSeconds, starvedSeconds, activeSeconds, affordability,
     totalClicks: state.totalClicks, totalFlameClicks: state.totalFlameClicks,
+    initialSave: savedRaw !== null,
     ...(strategy.restaurants ? { restaurant: { milestoneSnapshots, purchaseEvents, sessionEvents, phaseWindows, purchases: restaurantPurchases, daily: restaurantCheckpoints, creditedSeconds: restaurantCreditedSeconds, operatingSeconds: restaurantOperatingSeconds, starvedSeconds: restaurantStarvedSeconds, longestPurchaseGapSeconds: maxRestaurantPurchaseGap, secondsSinceLastPurchase: lastRestaurantPurchase === null ? null : game.elapsed - lastRestaurantPurchase } } : {}) };
 }
 
@@ -260,6 +294,13 @@ function compare(days = 14) {
 }
 
 // Hold daily click budget and reserve fixed while varying schedule and purchase policy.
+function offlineSensitivity(days = 30) {
+  return [8,12,16,24].flatMap(offlineCapHours => [2,4,24].map(sessions => {
+    const policy = {sessions,clicks:240/sessions,reserve:.25,offlineCapHours,restaurants:true,fullRestaurants:true};
+    return {offlineCapHours,sessions,policy,...simulate(policy,{},days)};
+  }));
+}
+
 function restaurantSensitivity(days = 30) {
   const schedules = [
     { name: "twiceDaily", sessions: 2, clicks: 120, capOffline: true },
@@ -275,7 +316,16 @@ function restaurantSensitivity(days = 30) {
 }
 
 if (require.main === module) {
-  if (process.argv.includes("--restaurant-sensitivity")) {
+  const saveIndex = process.argv.indexOf("--save");
+  if (saveIndex !== -1) {
+    if (!process.argv[saveIndex+1]) throw new Error("Provide a JSON save path");
+    const raw = require("node:fs").readFileSync(process.argv[saveIndex+1],"utf8");
+    console.log(JSON.stringify(simulate({...strategies.active,restaurants:true,fullRestaurants:true},{},30,raw),null,2));
+  } else if (process.argv.includes("--offline-sensitivity")) {
+    const rows = offlineSensitivity();
+    if (process.argv.includes("--json")) console.log(JSON.stringify(rows,null,2));
+    else console.table(rows.map(r=>({capHours:r.offlineCapHours,sessions:r.sessions,sauceHours:r.milestones.secretSaucePurchase===undefined?null:r.milestones.secretSaucePurchase/3600,teaserHours:r.milestones.distributionReveal===undefined?null:r.milestones.distributionReveal/3600,creditedHours:r.creditedSeconds/3600})));
+  } else if (process.argv.includes("--restaurant-sensitivity")) {
     const results = restaurantSensitivity();
     if (process.argv.includes("--json")) console.log(JSON.stringify(results, null, 2));
     else console.table(results.map(({schedule,decision,milestones,restaurant})=> {
@@ -303,4 +353,4 @@ if (require.main === module) {
   }));
   }
 }
-module.exports = { strategies, variants, simulate, compare, restaurantSensitivity };
+module.exports = { strategies, variants, simulate, compare, restaurantSensitivity, offlineSensitivity };
