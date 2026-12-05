@@ -32,12 +32,27 @@ function simulate(strategy, variant = {}, days = 14) {
   if (variant.mauriceGrowth !== undefined) maurice.costMultiplier = variant.mauriceGrowth;
   const milestones = {};
   const checkpoints = [];
+  const restaurantPurchases = [];
+  const restaurantCheckpoints = [];
+  const milestoneSnapshots = {};
+  let restaurantStarvedSeconds = 0, restaurantOperatingSeconds = 0, restaurantCreditedSeconds = 0;
+  let lastRestaurantPurchase = null, maxRestaurantPurchaseGap = 0;
+  const restaurantSnapshot = () => ({ elapsedHours: game.elapsed / 3600, creditedHours: creditedSeconds / 3600, eggs: state.eggs, nuggets: state.nuggets, dollars: state.dollars, lifetimeDollars: state.lifetimeDollars, nuggetsSold: state.nuggetsSold, stands: state.nuggetStands, trucks: state.chickenTrucks, driveThrus: state.driveThrus, factoryNps: Math.min(core.totalNps(upgrades), core.totalEps(producers) / fuelCost(state, variant)), ...core.restaurantRates(state, Math.min(core.totalNps(upgrades), core.totalEps(producers) / fuelCost(state, variant))) });
+  function recordRestaurant(id, cost) {
+    const elapsed = game.elapsed;
+    maxRestaurantPurchaseGap = Math.max(maxRestaurantPurchaseGap, elapsed - (lastRestaurantPurchase ?? milestones.secretSaucePurchase ?? elapsed));
+    lastRestaurantPurchase = elapsed;
+    restaurantPurchases.push({ id, cost, ...restaurantSnapshot() });
+  }
   const purchases = Object.fromEntries([...producers, ...upgrades].map(p => [p.id, { count: 0, first: null, last: null, longestGap: 0 }]));
   const record = p => { const x = purchases[p.id]; x.longestGap = Math.max(x.longestGap, game.elapsed - (x.last ?? 0)); x.first ??= game.elapsed; x.last = game.elapsed; x.count++; };
   let starvedSeconds = 0, creditedSeconds = 0, activeSeconds = 0;
   const interval = 86400 / strategy.sessions;
   const mark = (key, condition) => {
-    if (condition && milestones[key] === undefined) milestones[key] = game.elapsed;
+    if (condition && milestones[key] === undefined) {
+      milestones[key] = game.elapsed;
+      if (strategy.restaurants) milestoneSnapshots[key] = restaurantSnapshot();
+    }
   };
   const observe = () => {
     mark("firstProducer", producers.some(p => p.owned));
@@ -101,20 +116,30 @@ function simulate(strategy, variant = {}, days = 14) {
       if (!strategy.restaurants || !core.canRevealSauce(state, producers)) buyFactories();
       else {
         if (!state.secretSauce) core.buySecretSauce(state, producers);
-        if (state.secretSauce && !state.nuggetStands) core.buyNuggetStand(state);
+        if (state.secretSauce && !state.nuggetStands) {
+          const cost = core.nuggetStandCost(state);
+          if (core.buyNuggetStand(state)) recordRestaurant("stand", cost);
+        }
         if (state.secretSauce && strategy.fullRestaurants) {
           // Continue investing in supply, then prioritize sales capacity within sustainable output.
           buyFactories();
           const supply = Math.min(core.totalNps(upgrades), core.totalEps(producers) / fuelCost(state, variant));
           {
             while (core.restaurantCapacity(state) + core.NUGGET_STAND.nuggetsPerSecond <= supply &&
-                   state.nuggetStands < 20 && core.buyNuggetStand(state)) {}
+                   state.nuggetStands < (strategy.standLimit ?? Infinity)) {
+              const cost = core.nuggetStandCost(state);
+              if (!core.buyNuggetStand(state)) break;
+              recordRestaurant("stand", cost);
+            }
             while (true) {
               const choices = core.RESTAURANT_BUILDINGS.filter(item =>
                 core.restaurantBuildingCost(state, item) <= state.dollars &&
                 core.restaurantCapacity(state) + item.nuggetsPerSecond <= supply);
               choices.sort((a,b) => core.restaurantBuildingCost(state,a)/(a.nuggetsPerSecond*a.dollarsPerNugget) - core.restaurantBuildingCost(state,b)/(b.nuggetsPerSecond*b.dollarsPerNugget));
-              if (!choices.length || !core.buyRestaurantBuilding(state,choices[0].id)) break;
+              if (!choices.length) break;
+              const choice = choices[0], cost = core.restaurantBuildingCost(state,choice);
+              if (!core.buyRestaurantBuilding(state,choice.id)) break;
+              recordRestaurant(choice.id, cost);
             }
           }
         }
@@ -129,16 +154,27 @@ function simulate(strategy, variant = {}, days = 14) {
       activeSeconds += seconds;
       if (demand > eps) starvedSeconds += Math.max(0, seconds - state.eggs / (demand - eps));
     }
+    const nuggetsBefore = state.nuggets;
     core.applyPassiveGain(state, producers, seconds);
     if (core.isNuggetSectionUnlocked(producers)) {
       core.applyNuggetPassiveGain(state, producers, upgrades, seconds, fuelCost(state, variant));
     }
-    if (strategy.restaurants) core.applyRestaurantGain(state, seconds);
+    if (strategy.restaurants && state.secretSauce) {
+      restaurantCreditedSeconds += seconds;
+      const salesCapacity = core.restaurantCapacity(state);
+      const produced = (state.nuggets - nuggetsBefore) / seconds;
+      if (salesCapacity > 0) {
+        restaurantOperatingSeconds += seconds;
+        if (salesCapacity > produced) restaurantStarvedSeconds += Math.max(0, seconds - nuggetsBefore / (salesCapacity - produced));
+      }
+      core.applyRestaurantGain(state, seconds);
+    }
     creditedSeconds += seconds;
     game.elapsed += interval;
     observe();
     if ((session + 1) % strategy.sessions === 0) {
       const day = (session + 1) / strategy.sessions;
+      if (strategy.restaurants) restaurantCheckpoints.push({ day, ...restaurantSnapshot() });
       if ([1, 3, 7, 14, 30, 90, 365, days].includes(day)) {
         checkpoints.push({ day, eggs: state.eggs, nuggets: state.nuggets,
           lifetimeNuggets: state.totalNuggets, eps, capacity, demand,
@@ -163,7 +199,8 @@ function simulate(strategy, variant = {}, days = 14) {
       nextCost: cost, waitSeconds: !unlocked ? null : balance >= cost ? 0 : rate > 0 ? (cost - balance) / rate : null }];
   }));
   return { milestones, checkpoints, creditedSeconds, starvedSeconds, activeSeconds, affordability,
-    totalClicks: state.totalClicks, totalFlameClicks: state.totalFlameClicks };
+    totalClicks: state.totalClicks, totalFlameClicks: state.totalFlameClicks,
+    ...(strategy.restaurants ? { restaurant: { milestoneSnapshots, purchases: restaurantPurchases, daily: restaurantCheckpoints, creditedSeconds: restaurantCreditedSeconds, operatingSeconds: restaurantOperatingSeconds, starvedSeconds: restaurantStarvedSeconds, longestPurchaseGapSeconds: maxRestaurantPurchaseGap, secondsSinceLastPurchase: lastRestaurantPurchase === null ? null : game.elapsed - lastRestaurantPurchase } } : {}) };
 }
 
 function compare(days = 14) {
