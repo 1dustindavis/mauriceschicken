@@ -99,6 +99,9 @@
       chickenTrucks: 0,
       driveThrus: 0,
       restaurantsPaused: false,
+      standPaused: false,
+      truckPaused: false,
+      drivePaused: false,
       revealedSecrets: 0,
       lastTick: Date.now(),
     };
@@ -251,8 +254,8 @@
   }
 
   const RESTAURANT_BUILDINGS = [
-    { id: "truck", name: "Chicken Truck", field: "chickenTrucks", baseCost: 500000, growth: 1.25, nuggetsPerSecond: 50, dollarsPerNugget: 1 },
-    { id: "drive", name: "Maurice-fil-A Drive-Thru", field: "driveThrus", baseCost: 10000000, growth: 1.25, nuggetsPerSecond: 300, dollarsPerNugget: 1 },
+    { id: "truck", name: "Chicken Truck", field: "chickenTrucks", baseCost: 500000, growth: 1.25, nuggetsPerSecond: 50, dollarsPerNugget: 1.5 },
+    { id: "drive", name: "Maurice-fil-A Drive-Thru", field: "driveThrus", baseCost: 10000000, growth: 1.25, nuggetsPerSecond: 300, dollarsPerNugget: 2 },
   ];
   const DISTRIBUTION_CENTER = { revealAt: 1000000000 };
 
@@ -274,14 +277,33 @@
     return state.secretSauce && state.driveThrus > 0 && state.lifetimeDollars >= DISTRIBUTION_CENTER.revealAt;
   }
 
+  function restaurantRates(state, incomingNps = 0, seconds = 1) {
+    if (!state.secretSauce || state.restaurantsPaused || !Number.isFinite(seconds) || seconds <= 0)
+      return { capacity: 0, sold: 0, revenue: 0 };
+    const tiers = [{ ...NUGGET_STAND, id: "stand", field: "nuggetStands" }, ...RESTAURANT_BUILDINGS];
+    let available = Math.max(0, state.nuggets + incomingNps * seconds);
+    let capacity = 0, sold = 0, revenue = 0;
+    // Allocate scarce supply proportionally to enabled capacity, so all tiers operate fairly.
+    const active = tiers.filter(item => !state[item.id + "Paused"]);
+    capacity = active.reduce((sum, item) => sum + state[item.field] * item.nuggetsPerSecond, 0);
+    const fraction = capacity ? Math.min(1, available / (capacity * seconds)) : 0;
+    for (const item of active) {
+      const quantity = state[item.field] * item.nuggetsPerSecond * seconds * fraction;
+      sold += quantity;
+      revenue += quantity * item.dollarsPerNugget;
+    }
+    return { capacity, sold: sold / seconds, revenue: revenue / seconds };
+  }
+
   function restaurantCapacity(state) {
-    return state.secretSauce && !state.restaurantsPaused ? state.nuggetStands * NUGGET_STAND.nuggetsPerSecond + RESTAURANT_BUILDINGS.reduce((sum, item) => sum + state[item.field] * item.nuggetsPerSecond, 0) : 0;
+    return restaurantRates(state).capacity;
   }
 
   function applyRestaurantGain(state, seconds) {
     if (!Number.isFinite(seconds) || seconds <= 0) return 0;
-    const sold = Math.min(state.nuggets, restaurantCapacity(state) * seconds);
-    const revenue = sold * NUGGET_STAND.dollarsPerNugget;
+    const rates = restaurantRates(state, 0, seconds);
+    const sold = Math.min(state.nuggets, rates.sold * seconds);
+    const revenue = rates.revenue * seconds;
     state.nuggets = Math.max(0, state.nuggets - sold);
     state.nuggetsSold += sold;
     state.dollars += revenue;
@@ -315,7 +337,7 @@
 
   return {
     RESTAURANT_BUILDINGS, DISTRIBUTION_CENTER, restaurantBuildingCost, buyRestaurantBuilding, canRevealDistribution,
-    SECRET_SAUCE, NUGGET_STAND, canRevealSauce, buySecretSauce, nuggetStandCost, buyNuggetStand, restaurantCapacity, applyRestaurantGain,
+    SECRET_SAUCE, NUGGET_STAND, canRevealSauce, buySecretSauce, nuggetStandCost, buyNuggetStand, restaurantCapacity, restaurantRates, applyRestaurantGain,
     DEFAULT_PRODUCERS,
     DEFAULT_NUGGET_UPGRADES,
     createDefaultProducers,
