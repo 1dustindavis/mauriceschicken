@@ -1032,16 +1032,30 @@ html {
 .restaurant-scene .restaurant-building { background: #fffaf5d9; padding: 8px; min-width: 0; }
 .restaurant-building strong { font-size: .85rem; }
 .restaurant-lots { display: flex; flex-wrap: wrap; gap: 6px; align-items: end; }
-.restaurant-lots span { position: relative; display: inline-grid; align-items: end; justify-items: center; width: 64px; height: 48px; background: #fff1d5; border: 1px solid #a65a45; border-radius: 3px; }
-.restaurant-lots span b { align-self: start; font-size: 7px; color: #a22626; padding: 2px; }
-.restaurant-lots span i { position: absolute; inset: 21px 12px 4px; background: #946d59; border: 2px solid #fffaf5; }
-.restaurant-lots .roadside-stand::before { content: ""; position: absolute; top: 12px; left: -3px; right: -3px; height: 9px; background: repeating-linear-gradient(90deg,#b92e32 0 8px,#fff1d5 8px 16px); }
-.restaurant-lots .roadside-truck { background: #b92e32; height: 35px; border-radius: 5px 12px 5px 5px; margin-bottom: 7px; }
-.restaurant-lots .roadside-truck b { color: #fff; }
-.restaurant-lots .roadside-truck i { inset: 13px 9px 5px; background: #f7e0c0; }
-.restaurant-lots .roadside-truck::after { content: ""; position: absolute; bottom: -7px; left: 7px; width: 10px; height: 10px; border-radius: 50%; background: #363334; box-shadow: 39px 0 #363334; }
-.restaurant-lots .roadside-drive { width: 88px; height: 53px; border-top: 9px solid #b92e32; }
-.restaurant-lots .roadside-drive i { background: #83aab4; }
+.restaurant-lots > span {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 48px;
+  height: 52px;
+  font-size: 2rem;
+  line-height: 1;
+}
+.restaurant-lots .roadside-drive { width: 56px; font-size: 2.3rem; }
+.restaurant-lots .nugget-sign {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 20px;
+  font-size: .8rem;
+  line-height: 1;
+  background: #fff6de;
+  border: 1px solid #b92e32;
+  border-radius: 5px;
+}
 .building-paused { opacity: .5; }
 .restaurant-road { position: relative; overflow: hidden; margin: 10px -12px 0; height: 32px; background: #66656a; border-top: 2px solid #e7dfcb; }
 .restaurant-road::before { content: ""; position: absolute; top: 50%; width: 100%; border-top: 2px dashed #f4d795; }
