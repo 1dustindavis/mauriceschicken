@@ -1,5 +1,5 @@
 const {
-  RESTAURANT_BUILDINGS, DISTRIBUTION_CENTER, restaurantBuildingCost, buyRestaurantBuilding, canRevealDistribution, buyDistributionCenter,
+  RESTAURANT_BUILDINGS, DISTRIBUTION_CENTER, restaurantBuildingCost, buyRestaurantBuilding, canRevealDistribution,
   SECRET_SAUCE, NUGGET_STAND, canRevealSauce, buySecretSauce, nuggetStandCost, buyNuggetStand, restaurantCapacity, applyRestaurantGain,
   createDefaultProducers,
   createDefaultNuggetUpgrades,
@@ -105,22 +105,15 @@ function renderRestaurants() {
     button.setAttribute("aria-label", "Buy " + item.name + " for $" + formatRawNumber(price, 0));
     button.title = "$" + formatRawNumber(price, 0);
   }
-  const distribution = document.getElementById("buy-distribution");
-  document.getElementById("distribution-card").hidden = !canRevealDistribution(state) || state.distributionCenter;
-  distribution.disabled = state.distributionCenter || !canRevealDistribution(state) || state.dollars < DISTRIBUTION_CENTER.cost;
-  distribution.textContent = "Buy for $" + formatNumber(DISTRIBUTION_CENTER.cost);
-  distribution.title = "$" + formatRawNumber(DISTRIBUTION_CENTER.cost, 0);
-  distribution.setAttribute("aria-label", "Buy Distribution Center for $" + formatRawNumber(DISTRIBUTION_CENTER.cost, 0));
-  document.getElementById("distribution-complete").hidden = !state.distributionCenter;
+  document.getElementById("distribution-card").hidden = !canRevealDistribution(state);
   const visuals = document.getElementById("restaurant-visuals");
-  const signature = [state.nuggetStands, state.chickenTrucks, state.driveThrus, state.distributionCenter, state.restaurantsPaused].join(":");
+  const signature = [state.nuggetStands, state.chickenTrucks, state.driveThrus, state.restaurantsPaused].join(":");
   if (visuals.dataset.signature !== signature) {
     visuals.dataset.signature = signature;
     visuals.innerHTML = [
       ["Nugget Stands", "🏪", state.nuggetStands],
       ["Chicken Trucks", "🚚", state.chickenTrucks],
-      ["Drive-Thrus", "🍗", state.driveThrus],
-      ["Distribution Center", "📦", Number(state.distributionCenter)]
+      ["Drive-Thrus", "🍗", state.driveThrus]
     ].filter(entry => entry[2] > 0).map(([name, icon, count]) =>
       '<div class="restaurant-building"><strong>' + name + ' · ' + formatNumber(count) + '</strong><div aria-hidden="true">' + icon.repeat(Math.min(count, 12)) + '</div></div>'
     ).join("");
@@ -948,10 +941,6 @@ for (const item of RESTAURANT_BUILDINGS) {
     if (buyRestaurantBuilding(state, item.id)) { render(); save(); }
   });
 }
-document.getElementById("buy-distribution").addEventListener("click", () => {
-  advanceProduction(Date.now());
-  if (buyDistributionCenter(state)) { render(); save(); }
-});
 document.getElementById("restaurant-toggle").addEventListener("click", () => {
   if (!state.secretSauce) return;
   advanceProduction(Date.now());
