@@ -292,7 +292,7 @@
       sold += quantity;
       revenue += quantity * item.dollarsPerNugget;
     }
-    return { capacity, sold: sold / seconds, revenue: revenue / seconds };
+    return { capacity, sold: Math.min(available, capacity * seconds) / seconds, revenue: revenue / seconds };
   }
 
   function restaurantCapacity(state) {
@@ -302,7 +302,7 @@
   function applyRestaurantGain(state, seconds) {
     if (!Number.isFinite(seconds) || seconds <= 0) return 0;
     const rates = restaurantRates(state, 0, seconds);
-    const sold = Math.min(state.nuggets, rates.sold * seconds);
+    const sold = Math.min(state.nuggets, rates.capacity * seconds);
     const revenue = rates.revenue * seconds;
     state.nuggets = Math.max(0, state.nuggets - sold);
     state.nuggetsSold += sold;
