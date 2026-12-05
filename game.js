@@ -1,4 +1,5 @@
 const {
+  SECRET_SAUCE, NUGGET_STAND, canRevealSauce, buySecretSauce, nuggetStandCost, buyNuggetStand, restaurantCapacity, applyRestaurantGain,
   createDefaultProducers,
   createDefaultNuggetUpgrades,
   createInitialState,
@@ -71,8 +72,40 @@ const lifetimeFields = {
 const factoryToggle = document.getElementById("factory-toggle");
 const factoryState = document.getElementById("factory-state");
 
+function renderRestaurants() {
+  const sauce = document.getElementById("secret-sauce");
+  const sauceButton = document.getElementById("buy-secret-sauce");
+  sauce.hidden = state.secretSauce || !canRevealSauce(state, producers);
+  sauceButton.disabled = sauce.hidden || state.nuggets < SECRET_SAUCE.cost;
+  sauceButton.textContent = "Buy for " + formatNumber(SECRET_SAUCE.cost) + " 🍗";
+  sauceButton.setAttribute("aria-label", `Buy Secret Sauce for ${formatRawNumber(SECRET_SAUCE.cost, 0)} nuggets`);
+  sauceButton.title = `${formatRawNumber(SECRET_SAUCE.cost, 0)} nuggets`;
+  document.getElementById("restaurant-section").classList.toggle("hidden", !state.secretSauce);
+  if (!state.secretSauce) return;
+  const capacity = restaurantCapacity(state);
+  const sold = Math.min(capacity, state.nuggets + actualNps(state, producers, nuggetUpgrades));
+  document.getElementById("dollars").textContent = "$" + formatNumber(state.dollars);
+  document.getElementById("dps").textContent = "$" + formatProducerRate(sold * NUGGET_STAND.dollarsPerNugget);
+  document.getElementById("restaurant-nps").textContent = formatProducerRate(sold);
+  document.getElementById("restaurant-warning").hidden = sold >= capacity - 1e-9;
+  document.getElementById("stand-title").textContent = "Nugget Stand (" + state.nuggetStands + ")";
+  const buy = document.getElementById("buy-stand");
+  const cost = nuggetStandCost(state);
+  buy.textContent = "Buy for " + formatNumber(cost) + " 🍗";
+  buy.disabled = state.nuggets < cost || !Number.isFinite(cost);
+  buy.setAttribute("aria-label", `Buy Nugget Stand for ${formatRawNumber(cost, 0)} nuggets`);
+  buy.title = `${formatRawNumber(cost, 0)} nuggets`;
+  const toggle = document.getElementById("restaurant-toggle");
+  toggle.textContent = state.restaurantsPaused ? "Resume restaurants" : "Pause restaurants";
+  toggle.classList.toggle("factory-paused", state.restaurantsPaused);
+}
+
 function renderLifetimeStats() {
   if (!lifetimePanel.open) return;
+  for (const item of lifetimePanel.querySelectorAll('.restaurant-lifetime')) item.hidden = !state.secretSauce;
+  document.getElementById('lifetime-dollars').textContent = '$' + formatNumber(state.lifetimeDollars);
+  document.getElementById('lifetime-sold').textContent = formatNumber(state.nuggetsSold);
+  document.getElementById('lifetime-stands').textContent = formatNumber(state.nuggetStands);
   for (const [key, value] of Object.entries(lifetimeStatistics(state, producers))) {
     const text = formatNumber(value);
     if (lifetimeFields[key].textContent !== text) lifetimeFields[key].textContent = text;
@@ -311,6 +344,7 @@ function getNuggetStoreSignature() {
 }
 
 function renderStats() {
+  renderRestaurants();
   renderLifetimeStats();
   const eggsText = formatNumber(state.eggs);
   eggsEl.textContent = eggsText;
@@ -789,14 +823,15 @@ function advanceProduction(now) {
   const nuggetGain = isNuggetSectionUnlocked(producers)
     ? applyNuggetPassiveGain(state, producers, nuggetUpgrades, dt)
     : 0;
-  return { eggGain, nuggetGain };
+  const restaurantGain = applyRestaurantGain(state, dt);
+  return { eggGain, nuggetGain, restaurantGain };
 }
 
 function tick() {
   const now = Date.now();
-  const { eggGain, nuggetGain } = advanceProduction(now);
+  const { eggGain, nuggetGain, restaurantGain } = advanceProduction(now);
 
-  if ((eggGain > 0 || nuggetGain > 0) && now - lastStatsRender >= 100) {
+  if ((eggGain > 0 || nuggetGain > 0 || restaurantGain > 0) && now - lastStatsRender >= 100) {
     lastStatsRender = now;
     const revealedSecrets = countRevealedSecrets(producers, state);
     const storeSignature = getStoreSignature();
@@ -835,7 +870,7 @@ function load() {
 }
 
 function resetSave() {
-  if (!persistence.reset(() => window.confirm("Reset all eggs, nuggets and upgrades? This cannot be undone."))) return;
+  if (!persistence.reset(() => window.confirm("Reset all game progress? This cannot be undone."))) return;
   eggParticlesEl.innerHTML = "";
   nuggetParticlesEl.innerHTML = "";
   render();
@@ -867,6 +902,21 @@ flameBtn.addEventListener("pointerdown", handlePrimaryButtonPointerDown(clickFla
 chickenBtn.addEventListener("keydown", handlePrimaryButtonKeyDown(clickChicken));
 flameBtn.addEventListener("keydown", handlePrimaryButtonKeyDown(clickFlame));
 resetBtn.addEventListener("click", resetSave);
+document.getElementById("buy-secret-sauce").addEventListener("click", () => {
+  advanceProduction(Date.now());
+  if (buySecretSauce(state, producers)) { render(); save(); }
+});
+document.getElementById("buy-stand").addEventListener("click", () => {
+  advanceProduction(Date.now());
+  if (buyNuggetStand(state)) { render(); save(); }
+});
+document.getElementById("restaurant-toggle").addEventListener("click", () => {
+  if (!state.secretSauce) return;
+  advanceProduction(Date.now());
+  state.restaurantsPaused = !state.restaurantsPaused;
+  render();
+  save();
+});
 factoryToggle.addEventListener("click", toggleFactory);
 lifetimePanel.addEventListener("toggle", renderLifetimeStats);
 setInterval(save, 5000);

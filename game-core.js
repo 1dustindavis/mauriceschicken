@@ -91,6 +91,12 @@
       totalFlameClicks: 0,
       totalNuggetUpgradesPurchased: 0,
       factoryPaused: false,
+      secretSauce: false,
+      dollars: 0,
+      lifetimeDollars: 0,
+      nuggetsSold: 0,
+      nuggetStands: 0,
+      restaurantsPaused: false,
       revealedSecrets: 0,
       lastTick: Date.now(),
     };
@@ -216,6 +222,47 @@
     return gain;
   }
 
+  const SECRET_SAUCE = { revealAt: 50000000, cost: 100000000 };
+  const NUGGET_STAND = { baseCost: 10000, growth: 1.2, nuggetsPerSecond: 10, dollarsPerNugget: 1 };
+
+  function canRevealSauce(state, producers) {
+    return isNuggetSectionUnlocked(producers) && state.totalNuggets >= SECRET_SAUCE.revealAt;
+  }
+
+  function buySecretSauce(state, producers) {
+    if (state.secretSauce || !canRevealSauce(state, producers) || state.nuggets < SECRET_SAUCE.cost) return false;
+    state.nuggets -= SECRET_SAUCE.cost;
+    state.secretSauce = true;
+    return true;
+  }
+
+  function nuggetStandCost(state) {
+    return Math.floor(NUGGET_STAND.baseCost * Math.pow(NUGGET_STAND.growth, state.nuggetStands));
+  }
+
+  function buyNuggetStand(state) {
+    const cost = nuggetStandCost(state);
+    if (!state.secretSauce || !Number.isFinite(cost) || state.nuggets < cost) return false;
+    state.nuggets -= cost;
+    state.nuggetStands += 1;
+    return true;
+  }
+
+  function restaurantCapacity(state) {
+    return state.secretSauce && !state.restaurantsPaused ? state.nuggetStands * NUGGET_STAND.nuggetsPerSecond : 0;
+  }
+
+  function applyRestaurantGain(state, seconds) {
+    if (!Number.isFinite(seconds) || seconds <= 0) return 0;
+    const sold = Math.min(state.nuggets, restaurantCapacity(state) * seconds);
+    const revenue = sold * NUGGET_STAND.dollarsPerNugget;
+    state.nuggets = Math.max(0, state.nuggets - sold);
+    state.nuggetsSold += sold;
+    state.dollars += revenue;
+    state.lifetimeDollars += revenue;
+    return revenue;
+  }
+
   function lifetimeStatistics(state, producers) {
     return {
       eggs: state.lifetimeEggs,
@@ -241,6 +288,7 @@
   }
 
   return {
+    SECRET_SAUCE, NUGGET_STAND, canRevealSauce, buySecretSauce, nuggetStandCost, buyNuggetStand, restaurantCapacity, applyRestaurantGain,
     DEFAULT_PRODUCERS,
     DEFAULT_NUGGET_UPGRADES,
     createDefaultProducers,
