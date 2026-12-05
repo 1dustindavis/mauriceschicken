@@ -53,7 +53,6 @@ function simulate(strategy, variant = {}, days = 14) {
       mark("firstChickenTruck", state.chickenTrucks > 0);
       mark("firstDriveThru", state.driveThrus > 0);
       mark("distributionReveal", core.canRevealDistribution(state));
-      mark("distributionPurchase", state.distributionCenter);
     }
   };
   function buyEggs() {
@@ -103,12 +102,11 @@ function simulate(strategy, variant = {}, days = 14) {
       else {
         if (!state.secretSauce) core.buySecretSauce(state, producers);
         if (state.secretSauce && !state.nuggetStands) core.buyNuggetStand(state);
-        if (state.secretSauce && strategy.fullRestaurants && !state.distributionCenter) {
+        if (state.secretSauce && strategy.fullRestaurants) {
           // Continue investing in supply, then prioritize sales capacity within sustainable output.
           buyFactories();
           const supply = Math.min(core.totalNps(upgrades), core.totalEps(producers) / fuelCost(state, variant));
-          if (core.canRevealDistribution(state)) core.buyDistributionCenter(state);
-          else {
+          {
             while (core.restaurantCapacity(state) + core.NUGGET_STAND.nuggetsPerSecond <= supply &&
                    state.nuggetStands < 20 && core.buyNuggetStand(state)) {}
             while (true) {
@@ -189,7 +187,6 @@ if (require.main === module) {
       firstTruckHours: milestones.firstChickenTruck === undefined ? null : milestones.firstChickenTruck/3600,
       firstDriveHours: milestones.firstDriveThru === undefined ? null : milestones.firstDriveThru/3600,
       distributionRevealHours: milestones.distributionReveal === undefined ? null : milestones.distributionReveal/3600,
-      distributionPurchaseHours: milestones.distributionPurchase === undefined ? null : milestones.distributionPurchase/3600,
       firstFactoryHours: milestones.firstFactory === undefined ? null : milestones.firstFactory/3600,
       eps: Math.round(last.eps), capacity: Math.round(last.capacity),
       sustainable: Math.round(last.sustainableNps), lifetimeNuggets: Math.round(last.lifetimeNuggets),
