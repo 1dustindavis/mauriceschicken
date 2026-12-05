@@ -46,6 +46,11 @@ function simulate(strategy, variant = {}, days = 14) {
     mark("firstFactory", upgrades.some(p => p.owned));
     mark("firstReactor", upgrades.find(p => p.id === "reactor").owned > 0);
     mark("millionNuggets", state.totalNuggets >= 1e6);
+    if (strategy.restaurants) {
+      mark("secretSauceReveal", core.canRevealSauce(state, producers));
+      mark("secretSaucePurchase", state.secretSauce);
+      mark("firstNuggetStand", state.nuggetStands > 0);
+    }
   };
   function buyEggs() {
     // Save for the initial unlock rather than spending every egg on small producers.
@@ -90,7 +95,11 @@ function simulate(strategy, variant = {}, days = 14) {
           if (!core.clickFlame(state, producers)) break;
         }
       }
-      buyFactories();
+      if (!strategy.restaurants || !core.canRevealSauce(state, producers)) buyFactories();
+      else {
+        if (!state.secretSauce) core.buySecretSauce(state, producers);
+        if (state.secretSauce && !state.nuggetStands) core.buyNuggetStand(state);
+      }
     }
     observe();
     const seconds = strategy.capOffline ? Math.min(interval, 8 * 3600) : interval;
@@ -105,6 +114,7 @@ function simulate(strategy, variant = {}, days = 14) {
     if (core.isNuggetSectionUnlocked(producers)) {
       core.applyNuggetPassiveGain(state, producers, upgrades, seconds, fuelCost(state, variant));
     }
+    if (strategy.restaurants) core.applyRestaurantGain(state, seconds);
     creditedSeconds += seconds;
     game.elapsed += interval;
     observe();
@@ -145,11 +155,16 @@ function compare(days = 14) {
 }
 
 if (require.main === module) {
-  const results = compare();
+  const results = process.argv.includes("--restaurants")
+    ? Object.entries(strategies).map(([strategy, policy]) => ({ variant: "live", strategy, ...simulate({ ...policy, restaurants: true }) }))
+    : compare();
   if (process.argv.includes("--json")) console.log(JSON.stringify(results, null, 2));
   else console.table(results.map(({variant,strategy,milestones,checkpoints}) => {
     const last = checkpoints.at(-1);
     return {variant,strategy, unlockHours: milestones.maurice === undefined ? null : milestones.maurice/3600,
+      sauceRevealHours: milestones.secretSauceReveal === undefined ? null : milestones.secretSauceReveal/3600,
+      saucePurchaseHours: milestones.secretSaucePurchase === undefined ? null : milestones.secretSaucePurchase/3600,
+      firstStandHours: milestones.firstNuggetStand === undefined ? null : milestones.firstNuggetStand/3600,
       firstFactoryHours: milestones.firstFactory === undefined ? null : milestones.firstFactory/3600,
       eps: Math.round(last.eps), capacity: Math.round(last.capacity),
       sustainable: Math.round(last.sustainableNps), lifetimeNuggets: Math.round(last.lifetimeNuggets),
