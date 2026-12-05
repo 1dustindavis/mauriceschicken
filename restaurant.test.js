@@ -75,3 +75,54 @@ test("restaurant progression reaches all milestones from a fresh save", () => {
     assert.ok(milestones.firstNuggetStand >= milestones.secretSaucePurchase);
   }
 });
+
+test("dollar purchases and mixed restaurant throughput conserve resources", () => {
+  const s = core.createInitialState();
+  s.dollars = 100000;
+  assert.equal(core.buyRestaurantBuilding(s,"truck"), false);
+  s.secretSauce = true;
+  assert.equal(core.buyRestaurantBuilding(s,"truck"), true);
+  assert.equal(core.buyRestaurantBuilding(s,"drive"), true);
+  assert.equal(s.dollars,45000);
+  assert.equal(core.restaurantBuildingCost(s,core.RESTAURANT_BUILDINGS[0]),6250);
+  s.nuggetStands = 1;
+  assert.equal(core.restaurantCapacity(s),360);
+  s.nuggets = 500;
+  assert.equal(core.applyRestaurantGain(s,2),500);
+  assert.equal(s.nuggets,0);
+  assert.equal(s.dollars,45500);
+  assert.equal(s.nuggetsSold,500);
+  s.restaurantsPaused = true;
+  assert.equal(core.restaurantCapacity(s),0);
+});
+
+test("distribution is hidden until drive-thru and lifetime revenue requirements, and purchased once", () => {
+  const s = core.createInitialState();
+  s.secretSauce = true;
+  s.dollars = core.DISTRIBUTION_CENTER.cost;
+  s.lifetimeDollars = core.DISTRIBUTION_CENTER.revealAt;
+  assert.equal(core.canRevealDistribution(s),false);
+  s.driveThrus = 1;
+  s.lifetimeDollars--;
+  assert.equal(core.canRevealDistribution(s),false);
+  s.lifetimeDollars++;
+  assert.equal(core.canRevealDistribution(s),true);
+  s.dollars--;
+  assert.equal(core.buyDistributionCenter(s),false);
+  s.dollars++;
+  assert.equal(core.buyDistributionCenter(s),true);
+  assert.equal(s.dollars,0);
+  s.dollars = core.DISTRIBUTION_CENTER.cost;
+  assert.equal(core.buyDistributionCenter(s),false);
+});
+
+test("full restaurant simulation reaches distribution for all strategies", () => {
+  const { strategies, simulate } = require("./scripts/economy-progression.js");
+  for (const policy of Object.values(strategies)) {
+    const { milestones:m } = simulate({...policy,restaurants:true,fullRestaurants:true},{},14);
+    assert.ok(Number.isFinite(m.distributionPurchase));
+    assert.ok(m.firstNuggetStand <= m.firstChickenTruck);
+    assert.ok(m.firstDriveThru <= m.distributionReveal);
+    assert.ok(m.distributionReveal <= m.distributionPurchase);
+  }
+});
