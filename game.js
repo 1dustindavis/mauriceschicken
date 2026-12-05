@@ -115,7 +115,7 @@ function renderRestaurants() {
       ["Drive-Thrus", "drive", state.driveThrus]
     ].filter(entry => entry[2] > 0).map(([name, id, count]) =>
       '<div class="restaurant-building ' + id + (state[id + "Paused"] ? ' building-paused' : '') + '"><strong>' + name + ' · ' + formatNumber(count) + '</strong><div class="restaurant-lots" aria-hidden="true">' +
-      Array.from({length: Math.min(count, 4)}, () => '<span class="roadside-' + id + '"><i></i><b>' + (id === "drive" ? 'MAURICE-FIL-A' : id === "truck" ? 'CHICKEN' : 'NUGGETS') + '</b></span>').join("") + '</div></div>'
+      Array.from({length: Math.min(count, 4)}, () => '<span class="roadside-' + id + '">' + (id === "drive" ? '🏬<b class="nugget-sign">🍗</b>' : id === "truck" ? '🚚' : '🏪') + '</span>').join("") + '</div></div>'
     ).join("");
     visuals.hidden = !visuals.innerHTML;
     visuals.classList.toggle("restaurants-paused", state.restaurantsPaused);
