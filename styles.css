@@ -1062,7 +1062,7 @@ html {
 .restaurant-car { position: absolute; left: -40px; top: 0; font-size: 23px; opacity: 0; }
 .selling .restaurant-car { opacity: 1; animation: restaurant-traffic var(--traffic-duration, 8s) linear infinite; }
 .selling .restaurant-car.second { animation-delay: calc(var(--traffic-duration, 8s) / -2); }
-@keyframes restaurant-traffic { from { left: -40px; } to { left: 100%; } }
+@keyframes restaurant-traffic { from { left: 100%; } to { left: -40px; } }
 .restaurant-scene-state { margin: 0 -12px; padding: 7px 12px; background: #fffaf5; font-size: .85rem; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .selling .restaurant-car { animation: none; left: 30%; } .selling .restaurant-car.second { left: 65%; } }
 @media (max-width: 420px) { .resource-bar button { padding: 6px; } .resource-bar { gap: 3px; } }
