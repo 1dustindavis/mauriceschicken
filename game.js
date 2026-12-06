@@ -196,10 +196,8 @@ function formatNumber(value, options = {}) {
   }
 
   const scaled = value / Math.pow(1000, unitIndex);
-  let decimals = Math.abs(scaled) >= 100 ? 0 : 1;
-  if (units[unitIndex] === "M" && Math.abs(scaled) < 100) {
-    decimals = 2;
-  }
+  // Keep thousands compact; show more progress for millions and above.
+  const decimals = unitIndex === 1 ? 0 : Math.abs(scaled) >= 100 ? 1 : 2;
 
   const factor = Math.pow(10, decimals);
   const rounded =

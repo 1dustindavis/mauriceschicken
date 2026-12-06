@@ -73,6 +73,25 @@ async function reset(p,accept) {
     for(let i=0;i<50;i++){try{if((await fetch(url)).ok)break;}catch{} await new Promise(r=>setTimeout(r,100));}
     await fs.mkdir(artifactDir, {recursive:true});
     browser=await chromium.launch({headless:true});
+    await scenario('compact number formatting preserves large-balance precision',async p=>{
+      const cases = [
+        [0,'0'], [48546,'48,546'], [99999,'99,999'], [100000,'100K'],
+        [525999,'525K'], [999999,'999K'], [1000000,'1.00M'],
+        [2123456,'2.12M'], [21234567,'21.23M'], [99999999,'99.99M'],
+        [100000000,'100.0M'], [212345678,'212.3M'], [999999999,'999.9M'],
+        [1000000000,'1.00B'], [2123456789,'2.12B'], [21234567890,'21.23B'],
+        [99999999999,'99.99B'], [100000000000,'100.0B'],
+        [212345678900,'212.3B'], [999999999999,'999.9B'],
+        [1000000000000,'1.00T'], [2123456789000,'2.12T'],
+        [212345678900000,'212.3T'], [2000000000000000,'2.00Qa'],
+        [2000000000000000000,'2.00Qi'], [-2123456789,'-2.12B'],
+      ];
+      const actual = await p.evaluate(cases=>cases.map(([n])=>formatNumber(n)),cases);
+      assert.deepEqual(actual,cases.map(([,expected])=>expected));
+      assert.equal(await value(p,'formatNumber(0.3, { preserveFractionBelowTen: true })'),'0.3');
+      await p.evaluate(()=>{state.eggs=2123456789;renderStats();});
+      assert.equal(await p.locator('#eggs').textContent(),'2.12B');
+    });
     await scenario('fresh game, rapid pointer clicks, keyboard and producer purchase',async p=>{
       assert.equal(await value(p,'state.eggs'),0);
       assert.equal(await p.locator('[data-control="nest-buy"]').textContent(),'Buy for 15 🥚');
