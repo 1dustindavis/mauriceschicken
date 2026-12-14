@@ -132,7 +132,12 @@ function renderRestaurants() {
   const scene = document.querySelector(".restaurant-scene");
   scene.classList.toggle("selling", sold > 0);
   scene.style.setProperty("--traffic-duration", (Math.max(2, 10 - 2 * Math.log10(1 + sold))) + "s");
-  document.getElementById("restaurant-scene-state").textContent = state.restaurantsPaused ? "Restaurants paused." : capacity === 0 ? "A roadside opportunity awaits." : sold === 0 ? "Waiting for nuggets." : sold < capacity - 1e-9 ? "Limited service — low nugget supply." : "Open for business!";
+  const hasBuildings = state.nuggetStands + state.chickenTrucks + state.driveThrus > 0;
+  document.getElementById("restaurant-scene-state").textContent =
+    state.restaurantsPaused || (hasBuildings && capacity === 0) ? "Restaurants paused." :
+    !hasBuildings ? "A roadside opportunity awaits." :
+    sold === 0 ? "Waiting for nuggets." :
+    sold < capacity - 1e-9 ? "Limited service — low nugget supply." : "Open for business!";
   const toggle = document.getElementById("restaurant-toggle");
   toggle.textContent = state.restaurantsPaused ? "Resume restaurants" : "Pause restaurants";
   toggle.classList.toggle("factory-paused", state.restaurantsPaused);
@@ -230,11 +235,12 @@ function formatProducerRate(value) {
   return formatNumber(value, { preserveFractionBelowTen: true });
 }
 
+const rawFormatters = [0, 1, 2].map(maximumFractionDigits =>
+  new Intl.NumberFormat("en-US", { maximumFractionDigits })
+);
+
 function formatRawNumber(value, maxFractionDigits = 1) {
-  return Number(value).toLocaleString("en-US", {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: maxFractionDigits,
-  });
+  return rawFormatters[maxFractionDigits].format(value);
 }
 
 function maybeSetRawTooltip(element, formattedValue, rawValue, maxFractionDigits = 1) {
@@ -368,10 +374,7 @@ function getNuggetStoreSignature() {
   const unlocked = isNuggetSectionUnlocked(producers);
   if (!unlocked) return "locked";
 
-  const flameCost = flameEggCost(state);
-  const canFlame = state.eggs >= flameCost;
-  const parts = [`f:${canFlame ? 1 : 0}`];
-
+  const parts = [];
   for (const item of nuggetUpgrades) {
     const canBuy = state.nuggets >= nuggetUpgradeCost(item);
     parts.push(`${item.id}:${canBuy ? 1 : 0}`);
@@ -856,7 +859,9 @@ function clickFlame(event) {
 
 let lastStatsRender = 0;
 function advanceProduction(now) {
-  const dt = (now - state.lastTick) / 1000;
+  // A backward clock adjustment must not undo production or stall the display.
+  if (now < state.lastTick) lastStatsRender = now;
+  const dt = Math.max(0, now - state.lastTick) / 1000;
   state.lastTick = now;
 
   const eggGain = totalEps(producers) > 0 ? applyPassiveGain(state, producers, dt) : 0;
