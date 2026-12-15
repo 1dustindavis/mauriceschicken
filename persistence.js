@@ -71,7 +71,7 @@
       const eggs = core.applyPassiveGain(state, producers, elapsed);
       const nuggets = core.applyNuggetPassiveGain(state, producers, upgrades, elapsed);
       const dollars = core.applyRestaurantGain(state, elapsed);
-      offline = { elapsed, capped: away > elapsed, eggs, nuggets, dollars };
+      offline = { away, capped: away > elapsed, eggs, nuggets, dollars };
     }
     for (const field of fields) number(state[field], counts.has(field));
     return { state, producers, upgrades, offline };

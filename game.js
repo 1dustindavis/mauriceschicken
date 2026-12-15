@@ -915,8 +915,8 @@ document.getElementById("dismiss-welcome").addEventListener("click", () => {
   welcomeBack.hidden = true;
 });
 
-function showWelcomeBack({ elapsed, capped, eggs, nuggets, dollars }) {
-  if (elapsed < 60) return;
+function showWelcomeBack({ away, capped, eggs, nuggets, dollars }) {
+  if (away < 60) return;
   const gains = [];
   const amount = value => value < 1 ? "<1" : formatNumber(value);
   if (eggs > 0) gains.push("🥚 " + amount(eggs) + " eggs laid");
@@ -924,11 +924,12 @@ function showWelcomeBack({ elapsed, capped, eggs, nuggets, dollars }) {
   if (dollars > 0) gains.push("💵 " + (dollars < 1 ? "<$1" : "$" + formatNumber(dollars)) + " earned");
   if (!gains.length) return;
 
-  const hours = Math.floor(elapsed / 3600);
-  const minutes = Math.floor(elapsed / 60) % 60;
+  const hours = Math.floor(away / 3600);
+  const minutes = Math.floor(away / 60) % 60;
   const duration = [hours && hours + "h", minutes && minutes + "m"].filter(Boolean).join(" ");
-  document.getElementById("offline-time").textContent = duration + (capped ? " offline limit reached" : " away");
+  document.getElementById("offline-time").textContent = duration + " away";
   document.getElementById("offline-gains").textContent = gains.join(" · ");
+  document.getElementById("offline-limit").hidden = !capped;
   welcomeBack.hidden = false;
 }
 
