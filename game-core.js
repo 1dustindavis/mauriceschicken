@@ -102,6 +102,11 @@
       standPaused: false,
       truckPaused: false,
       drivePaused: false,
+      vans: 0, semis: 0, trains: 0, ships: 0, planes: 0,
+      freightPaused: false,
+      waitingCrates: 0,
+      delivered: 0,
+      freightEarnings: 0,
       revealedSecrets: 0,
       lastTick: Date.now(),
     };
@@ -257,7 +262,52 @@
     { id: "truck", name: "Chicken Truck", field: "chickenTrucks", baseCost: 750000, growth: 1.25, nuggetsPerSecond: 50, dollarsPerNugget: 1.5 },
     { id: "drive", name: "Maurice-fil-A Drive-Thru", field: "driveThrus", baseCost: 15000000, growth: 1.25, nuggetsPerSecond: 300, dollarsPerNugget: 2 },
   ];
-  const DISTRIBUTION_CENTER = { revealAt: 2000000000 };
+  const DISTRIBUTION_CENTER = { revealAt: 2e9, cost: 150e6 };
+  const FLEET = [
+    { field: "vans", name: "Delivery Van", icon: "🚚", capacity: 2, baseCost: 40e6, unlock: 0 },
+    { field: "semis", name: "Refrigerated Semi", icon: "🚛", capacity: 8, baseCost: 180e6, unlock: 100000 },
+    { field: "trains", name: "Freight Train", icon: "🚂", capacity: 40, baseCost: 1.2e9, unlock: 1.5e6 },
+    { field: "ships", name: "Container Ship", icon: "🚢", capacity: 200, baseCost: 6e9, unlock: 12e6 },
+    { field: "planes", name: "Air Cargo Fleet", icon: "✈️", capacity: 800, baseCost: 36e9, unlock: 100e6 }
+  ];
+
+  function openDistribution(state) {
+    if (state.vans || !canRevealDistribution(state) || state.dollars < DISTRIBUTION_CENTER.cost) return false;
+    state.dollars -= DISTRIBUTION_CENTER.cost;
+    state.vans = 1;
+    return true;
+  }
+
+  function fleetCost(state, item) {
+    const paid = state[item.field] - (item.field === "vans" ? 1 : 0);
+    return Math.floor(item.baseCost * Math.pow(1.35, paid));
+  }
+
+  function fleetUnlocked(state, item) {
+    const index = FLEET.indexOf(item);
+    return index >= 0 && state.delivered >= item.unlock &&
+      (index === 0 ? state.vans > 0 : state[FLEET[index - 1].field] > 0);
+  }
+
+  function buyVehicle(state, item) {
+    if (!fleetUnlocked(state, item)) return false;
+    const cost = fleetCost(state, item);
+    if (!Number.isFinite(cost) || state.dollars < cost) return false;
+    state.dollars -= cost;
+    state[item.field]++;
+    return true;
+  }
+
+  // Restaurant sales generate delivery orders. Rail opens outside contracts
+  // that use only spare capacity, so they never displace chicken deliveries.
+  function freightRates(state, soldPerSecond, seconds = 1) {
+    const capacity = FLEET.reduce((sum, item) => sum + state[item.field] * item.capacity, 0);
+    const available = state.freightPaused ? 0 : capacity;
+    const orders = soldPerSecond / 100;
+    const chicken = Math.min(available, state.waitingCrates / seconds + orders);
+    const outside = state.trains ? available - chicken : 0;
+    return { capacity, orders, chicken, outside, revenue: chicken * 500 + outside * 150 };
+  }
 
   function restaurantBuildingCost(state, item) {
     return Math.floor(item.baseCost * Math.pow(item.growth, state[item.field]));
@@ -303,7 +353,14 @@
     if (!Number.isFinite(seconds) || seconds <= 0) return 0;
     const rates = restaurantRates(state, 0, seconds);
     const sold = Math.min(state.nuggets, rates.capacity * seconds);
-    const revenue = rates.revenue * seconds;
+    let revenue = rates.revenue * seconds;
+    if (state.vans) {
+      const freight = freightRates(state, rates.sold, seconds);
+      state.waitingCrates = Math.max(0, state.waitingCrates + (freight.orders - freight.chicken) * seconds);
+      state.delivered += (freight.chicken + freight.outside) * seconds;
+      state.freightEarnings += freight.revenue * seconds;
+      revenue += freight.revenue * seconds;
+    }
     state.nuggets = Math.max(0, state.nuggets - sold);
     state.nuggetsSold += sold;
     state.dollars += revenue;
@@ -336,6 +393,7 @@
   }
 
   return {
+    FLEET, openDistribution, fleetCost, fleetUnlocked, buyVehicle, freightRates,
     RESTAURANT_BUILDINGS, DISTRIBUTION_CENTER, restaurantBuildingCost, buyRestaurantBuilding, canRevealDistribution,
     SECRET_SAUCE, NUGGET_STAND, canRevealSauce, buySecretSauce, nuggetStandCost, buyNuggetStand, restaurantCapacity, restaurantRates, applyRestaurantGain,
     DEFAULT_PRODUCERS,

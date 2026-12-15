@@ -154,7 +154,7 @@ test("offline summary reports gross production before fuel use and sales without
     nuggetUpgrades: [{ id: "fryer", owned: 1 }] }));
   let summary;
   assert.ok(f.persistence.load(result => { summary = result; }));
-  assert.deepEqual(summary, { away: 60, capped: false, eggs: 720000, nuggets: 18, dollars: 18 });
+  assert.deepEqual(summary, { away: 60, capped: false, eggs: 720000, nuggets: 18, dollars: 18, delivered: 0 });
   assert.equal(f.state.eggs, 720000 - 18 * 30);
   assert.equal(f.state.nuggets, 0);
   assert.ok(f.persistence.save());
@@ -171,5 +171,31 @@ test("time away keeps increasing after offline production stops at eight hours",
     assert.equal(summary.capped, hours > 8);
     assert.equal(summary.eggs, 28800);
     assert.equal(f.state.eggs, 28800);
+  }
+});
+
+test("offline freight respects eight hours, paused restaurants and saved fleet settings", () => {
+  const f = fixture(JSON.stringify({ lastSaved: 100000000 - 12 * 3600000,
+    secretSauce: true, driveThrus: 1, lifetimeDollars: 2e9, restaurantsPaused: true,
+    vans: 1, waitingCrates: 60000 }));
+  let summary;
+  assert.ok(f.persistence.load(result => { summary = result; }));
+  assert.equal(summary.delivered, 57600);
+  assert.equal(summary.dollars, 57600 * 500);
+  assert.equal(f.state.waitingCrates, 2400);
+  f.state.freightPaused = true;
+  assert.ok(f.persistence.save());
+  const next = fixture(f.raw());
+  assert.ok(next.persistence.load());
+  assert.equal(next.state.freightPaused, true);
+  assert.equal(next.state.freightEarnings, summary.dollars);
+  assert.equal(next.state.waitingCrates, 2400);
+});
+
+test("invalid fleet saves are protected from autosave", () => {
+  for (const data of [{ vans: 1 }, { ships: 1 }, { delivered: -1 }, { vans: 0.5 }, { freightPaused: "no" }]) {
+    const f = fixture(JSON.stringify(data));
+    assert.equal(f.persistence.load(), false);
+    assert.equal(f.persistence.save(), false);
   }
 });

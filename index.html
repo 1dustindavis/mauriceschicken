@@ -32,6 +32,7 @@
         <button class="resource-egg" data-phase="farm" type="button"><span>🥚 Eggs</span><strong id="bar-eggs">0</strong><small id="bar-egg-rate">0/s</small></button>
         <button class="resource-nugget" data-phase="nugget-section" type="button" hidden><span>🍗 Nuggets</span><strong id="bar-nuggets">0</strong><small id="bar-nugget-rate">0/s</small></button>
         <button class="resource-money" data-phase="restaurant-section" type="button" hidden><span>💵 Money</span><strong id="bar-money">$0</strong><small id="bar-money-rate">$0/s</small></button>
+        <button class="resource-freight" data-phase="freight" type="button" hidden><span>📦 Freight</span><strong id="bar-crates">0</strong><small id="bar-shipping">0/s</small></button>
       </nav>
       <section id="farm" class="status">
         <div class="stat">
@@ -128,7 +129,7 @@
         </header>
         <section class="nugget-status">
           <div class="stat stat-nugget"><span class="label">Money</span><strong id="dollars">$0</strong></div>
-          <div class="stat stat-nugget"><span class="label">Money / sec</span><strong id="dps">$0</strong></div>
+          <div class="stat stat-nugget"><span class="label">Restaurant sales / sec</span><strong id="dps">$0</strong></div>
           <div class="stat stat-nugget"><span class="label">Nuggets sold / sec</span><strong id="restaurant-nps">0</strong></div>
         </section>
         <p id="restaurant-warning" role="status" hidden>Not enough nuggets to serve customers at full capacity.</p>
@@ -143,9 +144,87 @@
           <ul id="restaurant-store-list"><li class="nugget-item"><div><h4 id="stand-title">Nugget Stand (0)</h4><p>A humble roadside stand. Sells 10 nuggets/sec for $1 each.</p></div><div class="nugget-controls"><button id="pause-stand" class="nugget-pause" type="button" hidden></button><button id="buy-stand" class="nugget-buy" type="button"></button></div></li>
             <li class="nugget-item"><div><h4 id="truck-title">Chicken Truck (0)</h4><p>Taking the nuggets to the people. Sells 50 nuggets/sec for $1.50 each.</p></div><div class="nugget-controls"><button id="pause-truck" class="nugget-pause" type="button" hidden></button><button id="buy-truck" class="nugget-buy" type="button"></button></div></li>
             <li class="nugget-item"><div><h4 id="drive-title">Maurice-fil-A Drive-Thru (0)</h4><p>Industrial-scale hospitality. Sells 300 nuggets/sec for $2 each.</p></div><div class="nugget-controls"><button id="pause-drive" class="nugget-pause" type="button" hidden></button><button id="buy-drive" class="nugget-buy" type="button"></button></div></li>
-            <li id="distribution-card" class="nugget-item" hidden><div><h4>Distribution Center</h4><p>Maurice has conquered the drive-thru. Now he's wondering how to get his nuggets across the country...</p></div><strong class="restaurant-coming-soon">Coming soon — Maurice's Trucking</strong></li>
+            <li id="distribution-card" class="nugget-item" hidden>
+              <div><h4>Distribution Center</h4><p>Maurice just got his first delivery order. Open a depot and get a delivery van to start shipping crates for $500 each.</p></div>
+              <button id="open-depot" type="button" class="nugget-buy"></button>
+            </li>
           </ul>
         </section>
+      </section>
+      <section id="freight" class="nugget-section" hidden>
+        <header class="nugget-head">
+          <div class="factory-controls">
+            <h2 id="freight-title">Maurice's Distribution Center</h2>
+            <button id="freight-toggle" class="factory-toggle" type="button">Pause fleet</button>
+          </div>
+          <p>Every 100 nuggets sold adds one crate to the dock. Earn $500 for each crate delivered.</p>
+          <p id="contracts" hidden>Rail contracts fill spare capacity with outside freight at $150 per crate. Chicken ships first.</p>
+        </header>
+        <div id="port" aria-hidden="true">
+          <svg viewBox="0 0 800 200" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#77cedb"/><stop offset="1" stop-color="#ffe6ae"/></linearGradient>
+              <pattern id="ties" width="12" height="8" patternUnits="userSpaceOnUse"><path d="M3 0v8" stroke="#875d49" stroke-width="6"/></pattern>
+            </defs>
+            <path fill="url(#sky)" d="M0 0h800v140H0z"/>
+            <circle cx="640" cy="69" r="39" fill="#fff4bf"/>
+            <path fill="#fff" opacity=".8" d="M32 43q8-16 26-12a27 27 0 0 1 51 4q16-5 24 8zM390 65q9-12 21-9a21 21 0 0 1 40 0q22-3 25 9z"/>
+            <path fill="#72aaab" d="M0 110L80 68l54 27 82-35 93 51 53-20 78 21 75-22 73 19 92-30 120 25v24H0z"/>
+            <path fill="#427f8e" d="M0 75h39v20h22V64h27v32h37v-8h25v32H0zM710 120V85h28V60h20v37h15V77h27v45z"/>
+            <path fill="#208799" d="M0 115h800v40H0z"/>
+            <path stroke="#81d8cf" stroke-width="3" d="M23 132h112m216 8h72m56-13h35m64 14h80m40-14h76"/>
+            <g id="port-planes" class="moving" hidden>
+              <path fill="white" d="M0 12l17 1L7 1h10l24 12h23q12 1 16 8H14L0 4z"/>
+              <path fill="#d75736" d="M42 17L19 32h-9l14-15zM0 4h9l8 9H6z"/>
+            </g>
+            <g id="port-ships" class="moving" hidden>
+              <path fill="#163550" d="M0 119h125l-14 14H14z"/>
+              <path fill="#fff" d="M12 119V98h20v21M15 98v-8h7v8"/>
+              <path stroke="#db603b" stroke-width="11" d="M35 113h26m31 0h22M63 100h26"/>
+              <path stroke="#ffc44e" stroke-width="11" d="M63 113h26M35 100h26"/>
+            </g>
+            <path fill="#f8b555" d="M114 96l75-35 75 35v54H114z"/>
+            <path fill="none" stroke="#253d50" stroke-width="7" d="M106 97l83-38 83 38"/>
+            <path fill="#224457" d="M130 149v-40h38v40m8 0v-40h38v40m8 0v-40h27v40"/>
+            <text x="189" y="97" text-anchor="middle" font-size="16" font-weight="bold" fill="#24364a">MAURICE'S</text>
+            <path stroke="#d37342" stroke-width="16" d="M83 140h27m166 0h56m-41-17h27"/>
+            <path stroke="#0b465b" stroke-width="5" fill="none" d="M530 150l13-80h-74l94-25 43 25h-63l25 80m-81-80v33"/>
+            <path fill="#f27b42" d="M470 99h34v15h-34z"/>
+            <path fill="#c1aea0" d="M0 148h800v52H0z"/>
+            <path fill="url(#ties)" d="M0 148h800v8H0z"/>
+            <path fill="#344959" d="M0 159h800v41H0z"/>
+            <path stroke="#ffe19e" stroke-width="3" stroke-dasharray="25 18" d="M0 194h800"/>
+            <g id="port-trains" class="moving" hidden>
+              <path fill="#17354a" d="M0 143h192v7H0z"/>
+              <path stroke="#ee7747" stroke-width="19" d="M0 134h44m51 0h44"/>
+              <path stroke="#ffcb62" stroke-width="19" d="M48 134h43"/>
+              <path fill="#11706d" d="M143 144v-31h24l8 14h18v17z"/>
+              <path fill="#fff" d="M151 117h13l5 10h-18z"/>
+            </g>
+            <g id="port-semis" class="moving" hidden>
+              <path fill="#f3b747" d="M0 152h83v31H0z"/>
+              <path fill="#ea674c" d="M86 159h17l13 15v9H86z"/>
+              <path fill="#def8ff" d="M91 163h10l8 10H91z"/>
+              <path stroke="#172738" stroke-width="12" stroke-linecap="round" d="M10 184h1m10 0h1m54 0h1m26 0h1"/>
+            </g>
+            <g id="port-vans" class="moving">
+              <path fill="#fff5da" d="M0 183v-26h44l13 15v11z"/>
+              <path fill="#18817f" d="M34 161h9l9 11H34zM6 163h20v8H6z"/>
+              <circle cx="11" cy="184" r="6" fill="#172738"/><circle cx="46" cy="184" r="6" fill="#172738"/>
+            </g>
+          </svg>
+        </div>
+        <section class="nugget-status">
+          <div class="stat"><span class="label">At the dock</span><strong id="waiting">0</strong></div>
+          <div class="stat"><span class="label">Crates / sec</span><strong id="throughput">0</strong></div>
+          <div class="stat"><span class="label">Freight / sec</span><strong id="freight-rate">$0</strong></div>
+        </section>
+        <div>
+          <strong id="route-label"></strong>
+          <progress id="route-progress" aria-labelledby="route-label"></progress>
+          <div id="dock-state"></div>
+        </div>
+        <ul id="fleet-list"></ul>
       </section>
       <details id="lifetime-stats" class="lifetime-stats">
         <summary>Lifetime statistics</summary>
@@ -159,6 +238,8 @@
           <div class="restaurant-lifetime" hidden><dt>Money earned</dt><dd id="lifetime-dollars">0</dd></div>
           <div class="restaurant-lifetime" hidden><dt>Nuggets sold</dt><dd id="lifetime-sold">0</dd></div>
           <div class="restaurant-lifetime" hidden><dt>Restaurants purchased</dt><dd id="lifetime-stands">0</dd></div>
+          <div hidden><dt>Crates delivered</dt><dd id="lifetime-delivered"></dd></div>
+          <div hidden><dt>Freight earnings</dt><dd id="lifetime-freight"></dd></div>
         </dl>
       </details>
     </main>

@@ -96,7 +96,7 @@ test("dollar purchases and mixed restaurant throughput conserve resources", () =
   assert.equal(core.restaurantCapacity(s),0);
 });
 
-test("distribution teaser requires a drive-thru and lifetime revenue, without a purchase", () => {
+test("distribution requires a drive-thru, lifetime revenue and cash", () => {
   const s = core.createInitialState();
   s.secretSauce = true;
   s.lifetimeDollars = core.DISTRIBUTION_CENTER.revealAt;
@@ -107,11 +107,16 @@ test("distribution teaser requires a drive-thru and lifetime revenue, without a 
   s.lifetimeDollars++;
   assert.equal(core.canRevealDistribution(s),true);
   assert.equal(s.dollars,0);
-  assert.equal("cost" in core.DISTRIBUTION_CENTER,false);
-  assert.equal(core.buyDistributionCenter,undefined);
+  assert.equal(core.openDistribution(s),false);
+  s.dollars = core.DISTRIBUTION_CENTER.cost;
+  assert.ok(core.openDistribution(s));
+  assert.equal(s.vans,1);
+  assert.equal(s.dollars,0);
+  s.dollars = core.DISTRIBUTION_CENTER.cost;
+  assert.equal(core.openDistribution(s),false);
 });
 
-test("full restaurant simulation reaches distribution teaser for all strategies", () => {
+test("full restaurant simulation reaches distribution for all strategies", () => {
   const { strategies, simulate } = require("./scripts/economy-progression.js");
   for (const policy of Object.values(strategies)) {
     const { milestones:m } = simulate({...policy,restaurants:true,fullRestaurants:true},{},14);

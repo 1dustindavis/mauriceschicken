@@ -355,18 +355,49 @@ async function reset(p,accept) {
         assert.equal(await p.locator('#distribution-card').isVisible(),false);
         await p.evaluate(()=>{state.lifetimeDollars=DISTRIBUTION_CENTER.revealAt;render();});
         assert.equal(await p.locator('#distribution-card').isVisible(),true);
-        assert.equal(await p.locator('#distribution-card button').count(),0);
-        assert.match(await p.locator('#distribution-card').textContent(),/Coming soon/);
+        assert.ok(await p.locator('#open-depot').isEnabled());
+        assert.ok(await hidden(p,'#freight'));
         await p.evaluate(()=>save());
         await p.reload();
         assert.equal(await p.locator('#distribution-card').isVisible(),true);
         assert.equal(await value(p,'state.chickenTrucks'),1);
         assert.equal(await value(p,'state.driveThrus'),1);
         assert.ok(await value(p,'document.documentElement.scrollWidth <= innerWidth + 1'));
-        await screenshot(p,viewport+'-distribution-teaser');
+        await p.locator('#open-depot').click();
+        assert.ok(await hidden(p,'#distribution-card'));
+        assert.equal(await p.locator('#resource-bar button:visible').count(),4);
+        assert.equal(await value(p,'state.vans'),1);
+        assert.ok(!await p.locator('#buy-semis').isVisible());
+        await p.locator('#restaurant-toggle').click();
+        await p.locator('[data-phase="freight"]').click();
+        await p.waitForFunction(()=>state.delivered>0);
+        await screenshot(p,viewport+'-depot');
+        await p.locator('#freight-toggle').click();
+        await p.reload();
+        assert.equal(await p.locator('#freight-toggle').textContent(),'Resume fleet');
+        assert.equal(await value(p,'state.vans'),1);
+        await p.locator('#freight-toggle').click();
+        for (const field of ['semis','trains','ships','planes']) {
+          await p.evaluate(field=>{
+            state.delivered=FLEET.find(item=>item.field===field).unlock;
+            state.dollars=state.lifetimeDollars=100e9;
+            render();
+          },field);
+          await p.locator('#buy-'+field).click();
+          assert.equal(await p.evaluate(field=>state[field],field),1);
+          assert.ok(await p.locator('#port-'+field).isVisible());
+        }
+        await p.reload();
+        await p.locator('[data-phase="freight"]').click();
+        assert.equal(await value(p,'state.planes'),1);
+        assert.ok(await p.locator('#contracts').isVisible());
+        assert.ok(await value(p,'document.documentElement.scrollWidth <= innerWidth + 1'));
+        await screenshot(p,viewport+'-transportation');
         await reset(p,true);
         assert.equal(await p.locator('#restaurant-section').isVisible(),false);
         assert.equal(await p.locator('#resource-bar button:visible').count(),1);
+        assert.ok(await hidden(p,'#freight'));
+        assert.equal(await value(p,'state.delivered'),0);
         assert.equal(await p.locator('#distribution-card').isVisible(),false);
       },{save:{...advanced,secretSauce:true,restaurantsPaused:true,nuggetStands:1,dollars:15750000,lifetimeDollars:15750000,totalNuggets:101000000},mobile});
     }

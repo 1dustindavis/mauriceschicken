@@ -1,4 +1,5 @@
 const {
+  FLEET, openDistribution, fleetCost, fleetUnlocked, buyVehicle, freightRates,
   RESTAURANT_BUILDINGS, DISTRIBUTION_CENTER, restaurantBuildingCost, buyRestaurantBuilding, canRevealDistribution,
   SECRET_SAUCE, NUGGET_STAND, canRevealSauce, buySecretSauce, nuggetStandCost, buyNuggetStand, restaurantCapacity, restaurantRates, applyRestaurantGain,
   createDefaultProducers,
@@ -73,6 +74,89 @@ const lifetimeFields = {
 const factoryToggle = document.getElementById("factory-toggle");
 const factoryState = document.getElementById("factory-state");
 
+const depot = document.getElementById("open-depot");
+const fleetToggle = document.getElementById("freight-toggle");
+depot.textContent = "Buy for $" + formatNumber(DISTRIBUTION_CENTER.cost);
+depot.addEventListener("click", () => {
+  advanceProduction(Date.now());
+  if (!openDistribution(state)) return;
+  render();
+  save();
+  fleetToggle.focus({ preventScroll: true });
+  document.getElementById("freight").scrollIntoView({ block: "start" });
+});
+fleetToggle.addEventListener("click", () => {
+  if (!state.vans) return;
+  advanceProduction(Date.now());
+  state.freightPaused = !state.freightPaused;
+  render();
+  save();
+});
+
+const fleetRows = FLEET.map(item => {
+  const row = document.createElement("li");
+  row.className = "nugget-item";
+  row.innerHTML = `<div><h4></h4><p>+${item.capacity} crates/sec${item.field === "trains" ? " · Opens outside freight contracts" : ""}</p></div>
+    <button type="button" class="nugget-buy" id="buy-${item.field}"></button>`;
+  const buy = row.querySelector("button");
+  buy.addEventListener("click", () => {
+    advanceProduction(Date.now());
+    if (buyVehicle(state, item)) { render(); save(); }
+  });
+  document.getElementById("fleet-list").appendChild(row);
+  return { item, row, buy, title: row.querySelector("h4"), vehicle: document.getElementById("port-" + item.field) };
+});
+
+function renderFreight(sold, set) {
+  document.getElementById("distribution-card").hidden = !!state.vans || !canRevealDistribution(state);
+  depot.disabled = state.dollars < DISTRIBUTION_CENTER.cost;
+  document.getElementById("freight").hidden = !state.vans;
+  document.querySelector("[data-phase='freight']").hidden = !state.vans;
+  if (!state.vans) return 0;
+
+  const { capacity, orders, chicken, outside, revenue } = freightRates(state, sold);
+  const moving = chicken + outside;
+  set("freight-title", state.trains ? "Maurice's Transportation" : state.semis ? "Maurice's Trucking" : "Maurice's Distribution Center");
+  set("freight-toggle", state.freightPaused ? "Resume fleet" : "Pause fleet");
+  document.getElementById("port").classList.toggle("running", moving > 0);
+  document.getElementById("contracts").hidden = !state.trains;
+  set("bar-crates", formatNumber(state.delivered), state.delivered);
+  set("bar-shipping", "+" + formatProducerRate(moving) + "/s");
+  set("waiting", formatNumber(state.waitingCrates), state.waitingCrates);
+  set("throughput", formatProducerRate(moving) + " / " + formatNumber(capacity));
+  set("freight-rate", "$" + formatProducerRate(revenue));
+  set("dock-state", state.freightPaused ? "Fleet paused. Orders stay at the dock." :
+    orders > capacity ? "Orders are piling up. Expand your fleet!" :
+    outside > 0 ? formatProducerRate(outside) + " crates/sec from outside contracts." :
+    moving === 0 ? "Waiting for restaurant sales." : "Delivering chicken orders.");
+
+  for (const { item, row, title, buy, vehicle } of fleetRows) {
+    vehicle.toggleAttribute("hidden", !state[item.field]);
+    row.hidden = !fleetUnlocked(state, item);
+    if (row.hidden) continue;
+    const cost = fleetCost(state, item);
+    buy.disabled = state.dollars < cost || !Number.isFinite(cost);
+    if (buy.dataset.cost === String(cost)) continue;
+    buy.dataset.cost = cost;
+    title.textContent = item.icon + " " + item.name + " (" + state[item.field] + ")";
+    buy.textContent = "Buy for $" + formatNumber(cost);
+    buy.setAttribute("aria-label", "Buy " + item.name + " for $" + formatRawNumber(cost, 0));
+    buy.title = "$" + formatRawNumber(cost, 0);
+  }
+  const next = FLEET.find(item => !state[item.field]);
+  const progress = document.getElementById("route-progress");
+  progress.hidden = !next;
+  if (next) {
+    progress.max = next.unlock;
+    progress.value = state.delivered;
+    set("route-label", next.name + (fleetUnlocked(state, next) ? " available below!" :
+      " · " + formatNumber(state.delivered) + " / " + formatNumber(next.unlock) + " crates delivered"));
+  } else {
+    set("route-label", "Worldwide service · " + formatNumber(state.delivered) + " crates delivered");
+  }
+  return revenue;
+}
+
 function renderRestaurants() {
   const sauce = document.getElementById("secret-sauce");
   const sauceButton = document.getElementById("buy-secret-sauce");
@@ -104,7 +188,7 @@ function renderRestaurants() {
     button.setAttribute("aria-label", "Buy " + item.name + " for $" + formatRawNumber(price, 0));
     button.title = "$" + formatRawNumber(price, 0);
   }
-  document.getElementById("distribution-card").hidden = !canRevealDistribution(state);
+
   const visuals = document.getElementById("restaurant-visuals");
   const signature = [state.nuggetStands, state.chickenTrucks, state.driveThrus, state.restaurantsPaused, state.standPaused, state.truckPaused, state.drivePaused].join(":");
   if (visuals.dataset.signature !== signature) {
@@ -145,6 +229,11 @@ function renderRestaurants() {
 
 function renderLifetimeStats() {
   if (!lifetimePanel.open) return;
+  const delivered = document.getElementById("lifetime-delivered");
+  const earnings = document.getElementById("lifetime-freight");
+  delivered.parentElement.hidden = earnings.parentElement.hidden = !state.vans;
+  delivered.textContent = formatNumber(state.delivered);
+  earnings.textContent = "$" + formatNumber(state.freightEarnings);
   for (const item of lifetimePanel.querySelectorAll('.restaurant-lifetime')) item.hidden = !state.secretSauce;
   document.getElementById('lifetime-dollars').textContent = '$' + formatNumber(state.lifetimeDollars);
   document.getElementById('lifetime-sold').textContent = formatNumber(state.nuggetsSold);
@@ -401,7 +490,8 @@ function renderResourceBar() {
   set("bar-nuggets", formatNumber(state.nuggets), state.nuggets);
   set("bar-nugget-rate", signed(nuggetNet) + "/s", nuggetNet);
   set("bar-money", "$" + formatNumber(state.dollars), state.dollars);
-  set("bar-money-rate", "+$" + formatProducerRate(revenue) + "/s", revenue);
+  const income = revenue + renderFreight(sold, set);
+  set("bar-money-rate", "+$" + formatProducerRate(income) + "/s", income);
   document.getElementById("egg-net-stat").hidden = !(unlocked && totalNps(nuggetUpgrades, state.factoryPaused) > 0);
   set("egg-net", signed(eggNet), eggNet);
   document.getElementById("nugget-flow").hidden = !state.secretSauce;
@@ -915,13 +1005,14 @@ document.getElementById("dismiss-welcome").addEventListener("click", () => {
   welcomeBack.hidden = true;
 });
 
-function showWelcomeBack({ away, capped, eggs, nuggets, dollars }) {
+function showWelcomeBack({ away, capped, eggs, nuggets, dollars, delivered }) {
   if (away < 60) return;
   const gains = [];
   const amount = value => value < 1 ? "<1" : formatNumber(value);
   if (eggs > 0) gains.push("🥚 " + amount(eggs) + " eggs laid");
   if (nuggets > 0) gains.push("🍗 " + amount(nuggets) + " nuggets cooked");
   if (dollars > 0) gains.push("💵 " + (dollars < 1 ? "<$1" : "$" + formatNumber(dollars)) + " earned");
+  if (delivered > 0) gains.push("📦 " + amount(delivered) + " crates delivered");
   if (!gains.length) return;
 
   const hours = Math.floor(away / 3600);
