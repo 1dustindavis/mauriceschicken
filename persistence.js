@@ -62,37 +62,43 @@
     if (state.eggsPerClick === 0) throw new Error("Invalid click yield");
     restoreItems(data.producers, producers);
     restoreItems(data.nuggetUpgrades, upgrades, true);
+    let offline;
     if (data.lastSaved !== undefined) {
       const saved = number(data.lastSaved, true);
       if (saved > 8640000000000000) throw new Error("Invalid timestamp");
-      const elapsed = Math.min(Math.max(0, now - saved) / 1000, 8 * 60 * 60);
-      core.applyPassiveGain(state, producers, elapsed);
-      core.applyNuggetPassiveGain(state, producers, upgrades, elapsed);
-      core.applyRestaurantGain(state, elapsed);
+      const away = Math.max(0, now - saved) / 1000;
+      const elapsed = Math.min(away, 8 * 60 * 60);
+      const eggs = core.applyPassiveGain(state, producers, elapsed);
+      const nuggets = core.applyNuggetPassiveGain(state, producers, upgrades, elapsed);
+      const dollars = core.applyRestaurantGain(state, elapsed);
+      offline = { elapsed, capped: away > elapsed, eggs, nuggets, dollars };
     }
     for (const field of fields) number(state[field], counts.has(field));
-    return { state, producers, upgrades };
+    return { state, producers, upgrades, offline };
   }
 
   function createPersistence({ getStorage, state, producers, upgrades, now = Date.now, warn = () => {} }) {
     let blocked = true;
-    function load() {
+    function load(onOffline) {
+      let offline;
       try {
         const raw = getStorage().getItem(SAVE_KEY);
         if (raw !== null) {
           const restored = decode(raw, now());
+          offline = restored.offline;
           Object.assign(state, restored.state);
           producers.forEach((item, i) => Object.assign(item, restored.producers[i]));
           upgrades.forEach((item, i) => Object.assign(item, restored.upgrades[i]));
         }
         blocked = false;
         warn(false);
-        return true;
       } catch {
         blocked = true;
         warn(true, true);
         return false;
       }
+      if (offline) onOffline?.(offline);
+      return true;
     }
     function save() {
       if (blocked) return false;

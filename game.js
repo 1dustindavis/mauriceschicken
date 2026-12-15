@@ -910,12 +910,36 @@ function save() {
   persistence.save();
 }
 
+const welcomeBack = document.getElementById("welcome-back");
+document.getElementById("dismiss-welcome").addEventListener("click", () => {
+  welcomeBack.hidden = true;
+});
+
+function showWelcomeBack({ elapsed, capped, eggs, nuggets, dollars }) {
+  if (elapsed < 60) return;
+  const gains = [];
+  const amount = value => value < 1 ? "<1" : formatNumber(value);
+  if (eggs > 0) gains.push("🥚 " + amount(eggs) + " eggs laid");
+  if (nuggets > 0) gains.push("🍗 " + amount(nuggets) + " nuggets cooked");
+  if (dollars > 0) gains.push("💵 " + (dollars < 1 ? "<$1" : "$" + formatNumber(dollars)) + " earned");
+  if (!gains.length) return;
+
+  const hours = Math.floor(elapsed / 3600);
+  const minutes = Math.floor(elapsed / 60) % 60;
+  const duration = [hours && hours + "h", minutes && minutes + "m"].filter(Boolean).join(" ");
+  document.getElementById("offline-time").textContent = duration + (capped ? " offline limit reached" : " away");
+  document.getElementById("offline-gains").textContent = gains.join(" · ");
+  welcomeBack.hidden = false;
+}
+
 function load() {
-  persistence.load();
+  welcomeBack.hidden = true;
+  persistence.load(showWelcomeBack);
 }
 
 function resetSave() {
   if (!persistence.reset(() => window.confirm("Reset all game progress? This cannot be undone."))) return;
+  welcomeBack.hidden = true;
   eggParticlesEl.innerHTML = "";
   nuggetParticlesEl.innerHTML = "";
   render();

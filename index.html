@@ -20,6 +20,13 @@
       </header>
 
       <p id="save-warning" role="status" hidden>Unable to access your saved game. Progress may not persist.</p>
+      <aside id="welcome-back" hidden>
+        <div role="status">
+          <strong>Welcome back!</strong> <span id="offline-time"></span>
+          <div id="offline-gains"></div>
+        </div>
+        <button id="dismiss-welcome" type="button" aria-label="Dismiss welcome back summary">×</button>
+      </aside>
       <nav id="resource-bar" class="resource-bar" aria-label="Resources and phase navigation">
         <button class="resource-egg" data-phase="farm" type="button"><span>🥚 Eggs</span><strong id="bar-eggs">0</strong><small id="bar-egg-rate">0/s</small></button>
         <button class="resource-nugget" data-phase="nugget-section" type="button" hidden><span>🍗 Nuggets</span><strong id="bar-nuggets">0</strong><small id="bar-nugget-rate">0/s</small></button>

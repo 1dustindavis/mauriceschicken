@@ -113,6 +113,22 @@ async function reset(p,accept) {
       await p.reload();
       assert.equal(await value(p,'producers[0].owned'),1);
     });
+    await scenario('welcome back shows only offline production and dismisses without changing progress',async p=>{
+      assert.equal(await p.locator('#offline-time').textContent(),'8h offline limit reached');
+      assert.equal(await p.locator('#offline-gains').textContent(),'🥚 28,800 eggs laid');
+      await screenshot(p,'mobile-welcome-back');
+      await p.locator('#dismiss-welcome').click();
+      assert.ok(await hidden(p,'#welcome-back'));
+      assert.ok(await value(p,'state.eggs >= 28800'));
+      await p.reload();
+      assert.ok(await hidden(p,'#welcome-back'));
+    },{mobile:true,save:{lastSaved:Date.now()-9*3600000,producers:[{id:'hen',owned:1}]}});
+    await scenario('welcome back counts cooked and sold nuggets and clears on reset',async p=>{
+      assert.equal(await p.locator('#offline-gains').textContent(),'🥚 345.6M eggs laid · 🍗 8,640 nuggets cooked · 💵 $8,640 earned');
+      await screenshot(p,'desktop-welcome-back');
+      await reset(p,true);
+      assert.ok(await hidden(p,'#welcome-back'));
+    },{save:{...advanced,lastSaved:Date.now()-9*3600000,nuggets:0,nuggetUpgrades:[{id:'fryer',owned:1}],secretSauce:true,nuggetStands:1}});
     await scenario('advanced save, purchase, immediate consumption, pause/resume and focus',async p=>{
       assert.equal(await value(p,'state.totalClicks'),300);
       assert.equal(await p.locator('[data-control="maurice-buy"]').getAttribute('aria-label'),'Buy Maurice for 6,250,000 eggs');
