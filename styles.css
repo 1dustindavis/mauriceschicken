@@ -1110,6 +1110,14 @@ html {
 #fleet-list .nugget-buy, #open-depot { justify-self: end; }
 #route-progress { width: 100%; accent-color: #ffc254; display: block; margin: 5px 0; }
 #dock-state { font-size: .9rem; color: #caf7ed; }
+#mystery-order {
+  background: linear-gradient(120deg, #101d38, #29315a);
+  border: 1px solid #868fc0;
+  border-radius: 10px;
+  padding: 14px;
+}
+#mystery-order strong { color: #ffe39b; }
+#mystery-order p { margin: 6px 0 0; line-height: 1.4; }
 #port { overflow: hidden; border-radius: 12px; }
 #port svg { width: 100%; display: block; }
 #port .moving { animation: freight-route 10s linear infinite paused; }

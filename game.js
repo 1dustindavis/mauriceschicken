@@ -112,6 +112,7 @@ function renderFreight(sold, set) {
   depot.disabled = state.dollars < DISTRIBUTION_CENTER.cost;
   document.getElementById("freight").hidden = !state.vans;
   document.querySelector("[data-phase='freight']").hidden = !state.vans;
+  document.getElementById("mystery-order").hidden = state.planes < 2;
   if (!state.vans) return 0;
 
   const { capacity, orders, chicken, outside, revenue } = freightRates(state, sold);

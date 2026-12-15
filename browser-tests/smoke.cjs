@@ -392,12 +392,20 @@ async function reset(p,accept) {
         assert.equal(await value(p,'state.planes'),1);
         assert.ok(await p.locator('#contracts').isVisible());
         assert.ok(await value(p,'document.documentElement.scrollWidth <= innerWidth + 1'));
+        assert.ok(await hidden(p,'#mystery-order'));
         await screenshot(p,viewport+'-transportation');
+        await p.locator('#buy-planes').click();
+        assert.equal(await value(p,'state.planes'),2);
+        assert.ok(await p.locator('#mystery-order').isVisible());
+        await p.reload();
+        assert.ok(await p.locator('#mystery-order').isVisible());
+        await screenshot(p,viewport+'-mystery-order');
         await reset(p,true);
         assert.equal(await p.locator('#restaurant-section').isVisible(),false);
         assert.equal(await p.locator('#resource-bar button:visible').count(),1);
         assert.ok(await hidden(p,'#freight'));
         assert.equal(await value(p,'state.delivered'),0);
+        assert.ok(await hidden(p,'#mystery-order'));
         assert.equal(await p.locator('#distribution-card').isVisible(),false);
       },{save:{...advanced,secretSauce:true,restaurantsPaused:true,nuggetStands:1,dollars:15750000,lifetimeDollars:15750000,totalNuggets:101000000},mobile});
     }
