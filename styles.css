@@ -71,6 +71,30 @@ html {
   opacity: 0.8;
 }
 
+#welcome-back {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px 10px 16px;
+  background: #fff6de;
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  line-height: 1.5;
+}
+
+#offline-time { color: var(--accent-2); }
+#offline-gains { color: var(--good); }
+#dismiss-welcome {
+  flex: 0 0 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
 .status {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -147,3 +147,29 @@ test("existing advanced saves use new passive pricing without losing counters or
   assert.equal(f.state.eggs, 180100);
   assert.equal(core.flameEggCost(f.state), 1270);
 });
+
+test("offline summary reports gross production before fuel use and sales without saving it", () => {
+  const f = fixture(JSON.stringify({ lastSaved: 100000000 - 60000, secretSauce: true,
+    nuggetStands: 1, producers: [{ id: "maurice", owned: 1 }],
+    nuggetUpgrades: [{ id: "fryer", owned: 1 }] }));
+  let summary;
+  assert.ok(f.persistence.load(result => { summary = result; }));
+  assert.deepEqual(summary, { away: 60, capped: false, eggs: 720000, nuggets: 18, dollars: 18 });
+  assert.equal(f.state.eggs, 720000 - 18 * 30);
+  assert.equal(f.state.nuggets, 0);
+  assert.ok(f.persistence.save());
+  assert.equal("offline" in JSON.parse(f.raw()), false);
+});
+
+test("time away keeps increasing after offline production stops at eight hours", () => {
+  for (const hours of [8, 12]) {
+    const f = fixture(JSON.stringify({ lastSaved: 100000000 - hours * 3600000,
+      producers: [{ id: "hen", owned: 1 }] }));
+    let summary;
+    assert.ok(f.persistence.load(result => { summary = result; }));
+    assert.equal(summary.away, hours * 3600);
+    assert.equal(summary.capped, hours > 8);
+    assert.equal(summary.eggs, 28800);
+    assert.equal(f.state.eggs, 28800);
+  }
+});
