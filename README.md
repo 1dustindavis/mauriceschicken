@@ -129,13 +129,13 @@ factory throughput. Session-boundary observations are not player forecasts.
 Chicken Truck starts at $750,000 / 50 nuggets per second at $1.50 each;
 Maurice-fil-A Drive-Thru starts at $15M / 300 nuggets per second at $2 each.
 Both scale by 1.25x. Stands still earn $1 per nugget. Scarce supply is shared
-proportionally across enabled capacity. Distribution Center is a hidden
-coming-soon teaser at $2B lifetime revenue with at least one Drive-Thru. It has no price, purchase
-action, ownership state or production effect. Trucking is not implemented.
+proportionally across enabled capacity. The Distribution Center appears at $2B
+lifetime revenue with at least one Drive-Thru. The restaurant simulation
+tracks this reveal before any freight purchases.
 
 14-day scripted playthroughs with uncapped stands (elapsed hours from fresh save; preliminary):
 
-| Policy | Secret Sauce purchase | First truck | First drive-thru | Distribution teaser |
+| Policy | Secret Sauce purchase | First truck | First drive-thru | Distribution reveal |
 | --- | ---: | ---: | ---: | ---: |
 | Casual | 96 | 120 | 132 | 252 |
 | Active | 20 | 24 | 47 | 128 |
@@ -154,6 +154,31 @@ eight hours per session, unlike continuous active/aggressive play. No live
 economy constants are changed by these diagnostics.
 
 
+### Distribution and transportation
+
+Open the Distribution Center for $150M, including a delivery van. Every
+100 nuggets sold from then on creates one crate of delivery work. The fleet
+earns $500 per crate and leaves unfilled orders at the dock. Pausing the
+fleet lets orders accumulate. Pausing restaurants stops new orders.
+
+| Vehicle | Crates delivered to unlock | Capacity per second | First purchase |
+| --- | ---: | ---: | ---: |
+| Delivery Van | 0 | 2 | $40M after the included van |
+| Refrigerated Semi | 100K | 8 | $180M |
+| Freight Train | 1.5M | 40 | $1.2B |
+| Container Ship | 12M | 200 | $6B |
+| Air Cargo Fleet | 100M | 800 | $36B |
+
+Each tier needs the previous vehicle. Repeat purchases cost 35% more.
+The first train opens outside contracts at $150 per crate. They use only
+spare capacity and keep running even when the restaurants are paused.
+Offline deliveries share the eight-hour limit. The money bar includes
+both restaurant sales and freight earnings.
+
+The freight test starts at each simulated distribution reveal, holds
+factory and restaurant output steady and buys the newest available tier
+each session. Run it with `node --test tests/freight.test.js`.
+
 ### Restaurant sensitivity and purchase cadence
 
 Run `node scripts/economy-progression.js --restaurant-sensitivity` (add
@@ -167,7 +192,7 @@ session (bootstrap stand and unlock purchases are separate). All policies
 retain the sustainable supply constraint. Continuous twice-daily is a
 counterfactual without the offline cap, not a second real offline schedule.
 
-| Schedule | Payback teaser h | Highest-output teaser h | Limited teaser h |
+| Schedule | Payback reveal h | Highest-output reveal h | Limited reveal h |
 | --- | ---: | ---: | ---: |
 | Twice daily, capped | 288 | 300 | >720 |
 | Four daily, capped | 174 | 192 | 606 |
@@ -183,7 +208,7 @@ distinct visit timestamps, not individual purchases. The reachedEnd flag
 distinguishes a completed phase from a right-censored observation.
 For hourly payback, restaurant purchases occur in 56/109 restaurant-phase
 sessions, any-phase purchases in 86/109, with maximum gaps of 6h and 3h.
-Hourly limited has a 22h restaurant purchase drought before the teaser,
+Hourly limited has a 22h restaurant purchase drought before the reveal,
 but some purchase in every restaurant-phase session. Neither statistic
 measures fun or actual player engagement. No live balance changes.
 
@@ -194,7 +219,7 @@ Run `node scripts/economy-progression.js --offline-sensitivity` (or add
 `--json`) to compare caps of 8, 12, 16 and 24 hours. All use payback,
 240 egg clicks/day and a 25% reserve. The current live cap is unchanged.
 
-| Cap | Twice daily teaser h | Four daily | Hourly |
+| Cap | Twice daily reveal h | Four daily | Hourly |
 | --- | ---: | ---: | ---: |
 | 8h | 288 | 174 | 137 |
 | 12h | 204 | 174 | 137 |
